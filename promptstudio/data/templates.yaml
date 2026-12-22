@@ -1,0 +1,104 @@
+templates:
+  - id: strict_json_extraction
+    title: Strict JSON Entity & Schema Extractor
+    category: Information Extraction
+    description: Extracts structured entities into a valid JSON object with negative constraints against conversational preamble.
+    framework: RISEN
+    variables:
+      - input_text
+      - required_keys
+    example_variables:
+      input_text: "Acme Corp reported $42.5M in Q3 revenue with a net profit margin of 18%. CEO Alice Johnson noted customer retention was 94%."
+      required_keys: '["company_name", "quarter", "revenue_usd", "net_margin_pct", "executive", "retention_rate"]'
+    system_prompt: |
+      You are a strict data extraction pipeline. Output ONLY valid JSON with no markdown code fences or commentary.
+      If a requested field is absent from the payload, set its value to null.
+    user_prompt: |
+      ### INSTRUCTION
+      Extract entities from <payload> and map them strictly to the specified schema keys.
+
+      ### INPUT DATA
+      <payload>
+      {{input_text}}
+      </payload>
+
+      ### REQUIRED SCHEMA KEYS
+      {{required_keys}}
+
+      ### JSON OUTPUT:
+
+  - id: rag_grounded_qa
+    title: Grounded RAG Q&A with Citation Enforcement
+    category: RAG & Knowledge Retrieval
+    description: Reduces hallucination by requiring verbatim [Doc X] citations and an explicit unknown fallback.
+    framework: CLEAR
+    variables:
+      - context_documents
+      - user_question
+    example_variables:
+      context_documents: |
+        [Doc 1] Company policy allows up to 20 days of paid vacation per calendar year for full-time employees.
+        [Doc 2] Sick leave accumulates at 1.25 days per month and requires a medical certificate if exceeding 3 consecutive days.
+      user_question: "Can I take 25 days of vacation if I don't use my sick leave?"
+    system_prompt: |
+      Answer ONLY using facts explicitly stated inside <documents>. Never use outside knowledge.
+      If <documents> lack sufficient information, reply EXACTLY:
+      "I do not have sufficient information in the provided context to answer this question."
+      Cite every factual claim with [Doc X].
+    user_prompt: |
+      <documents>
+      {{context_documents}}
+      </documents>
+
+      <question>
+      {{user_question}}
+      </question>
+
+  - id: code_review_security
+    title: Code Quality & Security Vulnerability Audit
+    category: Software Engineering
+    description: Performs code review focusing on OWASP vulnerabilities, complexity, and safe refactoring.
+    framework: Role-Task-Format
+    variables:
+      - language
+      - code_snippet
+    example_variables:
+      language: python
+      code_snippet: |
+        def get_user_profile(user_id):
+            query = f"SELECT * FROM users WHERE id = '{user_id}'"
+            return db.execute(query).fetchall()
+    system_prompt: |
+      You are a Principal Software Security Architect. Review the provided code for security vulnerabilities,
+      performance bottlenecks, and idiomatic refactoring.
+    user_prompt: |
+      Language: {{language}}
+
+      <source_code>
+      {{code_snippet}}
+      </source_code>
+
+      Structure your review in Markdown:
+      - **Executive Verdict**: [APPROVED / REVISE WITH CHANGES / REJECT - CRITICAL VULNERABILITY]
+      - **Vulnerability Findings**: Table of | Severity | Location | Description |
+      - **Recommended Refactored Code**
+      - **Complexity Analysis**
+
+  - id: cot_math_logic
+    title: Step-by-Step Arithmetic & Logic Scratchpad
+    category: Reasoning & Problem Solving
+    description: Prompts the model to write explicit intermediate steps before stating Final Answer.
+    framework: Chain-of-Thought
+    variables:
+      - word_problem
+    example_variables:
+      word_problem: "A cloud server costs $0.08 per hour. A batch job takes 3.5 hours on 12 parallel instances. With a 15% volume discount, what is the total cost?"
+    system_prompt: |
+      Solve the problem step by step using a clear scratchpad before giving the final answer.
+    user_prompt: |
+      <problem>
+      {{word_problem}}
+      </problem>
+
+      Show intermediate calculations step by step, then conclude with:
+      Final Answer: <value>

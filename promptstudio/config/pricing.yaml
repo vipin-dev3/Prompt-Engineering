@@ -1,0 +1,41 @@
+# Token pricing in USD per 1,000,000 tokens.
+# Models not listed here will report cost as "unknown" (never guessed).
+# Source: Gemini Developer API Pricing (ai.google.dev/gemini-api/docs/pricing)
+
+models:
+  gemini-3.8-flash:
+    display_name: "Gemini 3.8 Flash"
+    input_per_1m: 0.75
+    output_per_1m: 3.75
+    cached_input_per_1m: 0.075
+    notes: "Introductory rate through Dec 31, 2026; free tier available"
+  gemini-3.5-flash-lite:
+    display_name: "Gemini 3.5 Flash-Lite"
+    input_per_1m: 0.30
+    output_per_1m: 2.50
+    cached_input_per_1m: 0.03
+    notes: "Low-cost high-throughput model"
+  gemini-4-hydrogen:
+    display_name: "Gemini 4 Hydrogen"
+    input_per_1m: 1.50
+    output_per_1m: 7.50
+    cached_input_per_1m: 0.075
+    notes: "Free tier available"
+  gemini-4-neon:
+    display_name: "Gemini 4 Neon"
+    input_per_1m: 3.00
+    output_per_1m: 15.00
+    cached_input_per_1m: 0.15
+    notes: "Paid tier required"
+  gemini-4-carbon:
+    display_name: "Gemini 4 Carbon"
+    input_per_1m: 4.00
+    output_per_1m: 20.00
+    cached_input_per_1m: 0.20
+    notes: "Paid tier required; flagship reasoning model"
+  gemini-3.1-pro-preview:
+    display_name: "Gemini 3.1 Pro Preview"
+    input_per_1m: 2.00
+    output_per_1m: 12.00
+    cached_input_per_1m: 0.20
+    notes: "Standard <=200k input context rate"

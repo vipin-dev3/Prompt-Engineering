@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Custom theme variables and utility refinements */
+:root {
+  --ps-bg: #f8fafc;
+  --ps-surface: #ffffff;
+  --ps-surface-alt: #f1f5f9;
+  --ps-border: #e2e8f0;
+  --ps-text: #0f172a;
+  --ps-muted: #475569;
+  --ps-accent: #4f46e5;
+}
+
+.dark {
+  --ps-bg: #020617;
+  --ps-surface: #0f172a;
+  --ps-surface-alt: #1e293b;
+  --ps-border: #1e293b;
+  --ps-text: #f1f5f9;
+  --ps-muted: #94a3b8;
+  --ps-accent: #6366f1;
+}
+
+body {
+  background-color: var(--ps-bg);
+  color: var(--ps-text);
+}
+
+/* Focus rings for keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--ps-accent);
+  outline-offset: 2px;
+}
+
+/* Subtle scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.6);
+}
