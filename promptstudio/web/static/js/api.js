@@ -6,6 +6,23 @@ export async function fetchHealth() {
   return requestJson("/api/health");
 }
 
+// Prompt Optimizer (Home Screen)
+export async function fetchOptimizerSamples() {
+  return requestJson("/api/optimizer/samples");
+}
+
+export async function runOptimizer(payload) {
+  return requestJson("/api/optimizer/optimize", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function runOptimizerBoth(payload) {
+  return requestJson("/api/optimizer/run-both", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function fetchOptimizerHistory(limit = 20) {
+  return requestJson(`/api/optimizer/history?limit=${encodeURIComponent(limit)}`);
+}
+
 export async function renderPreview(payload) {
   return requestJson("/api/playground/render", { method: "POST", body: JSON.stringify(payload) });
 }

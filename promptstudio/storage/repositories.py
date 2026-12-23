@@ -583,3 +583,76 @@ class EvalRepository:
             hydrated_results.append(item)
         run["results"] = hydrated_results
         return run
+
+
+class OptimizerRepository:
+    """Persists Prompt Optimizer runs and optional Prove-It comparisons."""
+
+    def __init__(self, db_path: Path) -> None:
+        self._db_path = db_path
+
+    def save_run(self, result: Dict[str, Any]) -> str:
+        run_id = str(uuid.uuid4())
+        created_at = utc_now_iso()
+        token_report = result.get("token_report") or {}
+        usage = result.get("optimizer_usage") or {}
+        verification = result.get("verification") or {}
+        with get_connection(self._db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO optimizer_runs (
+                    id, provider, model_id, original_prompt, rewritten_prompt,
+                    unchanged, verification_passed, original_input_tokens,
+                    rewritten_input_tokens, token_change_pct,
+                    optimizer_total_tokens, optimizer_cost_usd,
+                    result_json, prove_it_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    result.get("provider", ""),
+                    result.get("model_id", ""),
+                    result.get("original_prompt", ""),
+                    result.get("rewritten_prompt", ""),
+                    1 if result.get("unchanged") else 0,
+                    1 if verification.get("passed") else 0,
+                    token_report.get("original_input_tokens"),
+                    token_report.get("rewritten_input_tokens"),
+                    token_report.get("token_change_pct"),
+                    usage.get("total_tokens"),
+                    usage.get("estimated_cost_usd"),
+                    json.dumps(result),
+                    None,
+                    created_at,
+                ),
+            )
+        return run_id
+
+    def attach_prove_it(self, run_id: str, prove_it_result: Dict[str, Any]) -> None:
+        with get_connection(self._db_path) as conn:
+            conn.execute(
+                "UPDATE optimizer_runs SET prove_it_json = ? WHERE id = ?",
+                (json.dumps(prove_it_result), run_id),
+            )
+
+    def list_recent(self, limit: int = 20) -> List[Dict[str, Any]]:
+        with get_connection(self._db_path) as conn:
+            rows = conn.execute(
+                """
+                SELECT id, provider, model_id, original_prompt, rewritten_prompt,
+                       unchanged, verification_passed, original_input_tokens,
+                       rewritten_input_tokens, token_change_pct,
+                       optimizer_total_tokens, optimizer_cost_usd, created_at
+                FROM optimizer_runs
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        out = []
+        for r in rows:
+            item = dict(r)
+            item["unchanged"] = bool(item["unchanged"])
+            item["verification_passed"] = bool(item["verification_passed"])
+            out.append(item)
+        return out

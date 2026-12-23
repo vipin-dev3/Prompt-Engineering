@@ -107,6 +107,24 @@ CREATE TABLE IF NOT EXISTS eval_results (
     error_message TEXT,
     FOREIGN KEY (eval_run_id) REFERENCES eval_runs(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS optimizer_runs (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    original_prompt TEXT NOT NULL,
+    rewritten_prompt TEXT NOT NULL,
+    unchanged INTEGER NOT NULL DEFAULT 0,
+    verification_passed INTEGER NOT NULL DEFAULT 0,
+    original_input_tokens INTEGER,
+    rewritten_input_tokens INTEGER,
+    token_change_pct REAL,
+    optimizer_total_tokens INTEGER,
+    optimizer_cost_usd REAL,
+    result_json TEXT NOT NULL,
+    prove_it_json TEXT,
+    created_at TEXT NOT NULL
+);
 """
 
 

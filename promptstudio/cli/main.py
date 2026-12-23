@@ -1,18 +1,26 @@
-"""PromptStudio CLI: `promptstudio eval --prompt X --dataset Y` and `promptstudio seed`."""
+"""PromptStudio CLI: `promptstudio optimize`, `promptstudio eval`, and `promptstudio seed`."""
 
 import argparse
 import asyncio
 import json
+from pathlib import Path
 import sys
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
+from promptstudio.api.routes.optimizer import load_sample_prompts
 from promptstudio.core.config import Settings, get_settings
 from promptstudio.core.eval_runner import EvalRunConfig, estimate_eval_cost, execute_eval
+from promptstudio.core.optimizer import optimize_prompt, prove_it_run_both
 from promptstudio.data.seed_datasets import ensure_seed_datasets
-from promptstudio.providers.base import ProviderConfigError
+from promptstudio.providers.base import ProviderConfigError, ProviderError
 from promptstudio.providers.registry import get_provider
 from promptstudio.storage.db import init_db
-from promptstudio.storage.repositories import DatasetRepository, EvalRepository, PromptRepository
+from promptstudio.storage.repositories import (
+    DatasetRepository,
+    EvalRepository,
+    OptimizerRepository,
+    PromptRepository,
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -20,6 +28,22 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("seed", help="Initialize SQLite DB and populate curated seed datasets.")
+
+    opt = sub.add_parser("optimize", help="Analyze, rewrite, verify, and measure a prompt.")
+    src_group = opt.add_mutually_exclusive_group(required=True)
+    src_group.add_argument("--prompt", help="Raw prompt text to optimize.")
+    src_group.add_argument("--file", help="Path to a text file containing the prompt.")
+    src_group.add_argument(
+        "--benchmark-20",
+        action="store_true",
+        help="Run the optimizer across all 20 curated messy sample prompts and report results.",
+    )
+    opt.add_argument("--provider", default="gemini", help="Provider name (gemini or fake).")
+    opt.add_argument("--model", default=None, help="Override model ID.")
+    opt.add_argument("--conflict-answer", default="", help="Optional answer resolving a prompt contradiction.")
+    opt.add_argument("--run-both", action="store_true", help="Also run original and rewrite on the same model.")
+    opt.add_argument("--vars", default="{}", help="JSON dict of template variables for --run-both.")
+    opt.add_argument("--output", choices=("text", "json"), default="text", help="Output format.")
 
     ev = sub.add_parser("eval", help="Evaluate a saved prompt version against a dataset.")
     ev.add_argument("--prompt", required=True, help="Prompt name or ID.")
@@ -125,6 +149,132 @@ async def _run_eval_cli(args: argparse.Namespace, settings: Settings) -> int:
     return 0 if pass_rate >= args.threshold else 1
 
 
+async def _run_optimize_cli(args: argparse.Namespace, settings: Settings) -> int:
+    init_db(settings.resolved_db_path)
+    opt_repo = OptimizerRepository(settings.resolved_db_path)
+
+    try:
+        provider = get_provider(args.provider, settings=settings)
+    except ProviderConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    model_id = (args.model or settings.default_model).strip()
+
+    if args.benchmark_20:
+        samples = load_sample_prompts()
+        if not samples:
+            print("Error: data/sample_prompts_20.yaml not found or empty.", file=sys.stderr)
+            return 2
+        results: List[Dict[str, Any]] = []
+        failed_count = 0
+        for sample in samples:
+            res = await optimize_prompt(
+                provider=provider,
+                model_id=model_id,
+                original_prompt=sample["prompt"],
+                required_details=sample.get("required_details"),
+                timeout_s=settings.request_timeout_s,
+            )
+            opt_repo.save_run(res)
+            passed = bool(res["verification"]["passed"])
+            if not passed:
+                failed_count += 1
+            results.append(
+                {
+                    "id": sample["id"],
+                    "title": sample["title"],
+                    "unchanged": res["unchanged"],
+                    "verification_passed": passed,
+                    "token_report": res["token_report"],
+                    "optimizer_total_tokens": res["optimizer_usage"]["total_tokens"],
+                }
+            )
+        if args.output == "json":
+            print(json.dumps({"model_id": model_id, "provider": provider.provider_name, "results": results}, indent=2))
+        else:
+            print(f"PromptStudio 20-Sample Benchmark ({provider.provider_name} / {model_id})")
+            print("-" * 86)
+            for item in results:
+                tr = item["token_report"]
+                orig_t = tr["original_input_tokens"]
+                new_t = tr["rewritten_input_tokens"]
+                pct = f"{tr['token_change_pct']:+.1f}%" if tr["token_change_pct"] is not None else "unknown"
+                status = "PASS" if item["verification_passed"] else "FAIL"
+                tag = "unchanged" if item["unchanged"] else pct
+                print(f"[{status}] {item['id']:<28} {orig_t} -> {new_t} tokens ({tag}) | opt_tok={item['optimizer_total_tokens']}")
+            print("-" * 86)
+            print(f"Verified preserved: {len(results) - failed_count}/{len(results)}")
+        return 0 if failed_count == 0 else 1
+
+    raw_prompt = args.prompt
+    if args.file:
+        p = Path(args.file)
+        if not p.exists():
+            print(f"Error: File not found: {p}", file=sys.stderr)
+            return 2
+        raw_prompt = p.read_text(encoding="utf-8")
+
+    try:
+        variables = json.loads(args.vars) if args.vars else {}
+        if not isinstance(variables, dict):
+            raise ValueError("--vars must be a JSON object.")
+    except Exception as exc:
+        print(f"Error parsing --vars: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        result = await optimize_prompt(
+            provider=provider,
+            model_id=model_id,
+            original_prompt=raw_prompt or "",
+            conflict_answer=args.conflict_answer,
+            timeout_s=settings.request_timeout_s,
+        )
+        run_id = opt_repo.save_run(result)
+        prove_res = None
+        if args.run_both:
+            prove_res = await prove_it_run_both(
+                provider=provider,
+                model_id=model_id,
+                original_prompt=result["original_prompt"],
+                rewritten_prompt=result["rewritten_prompt"],
+                variables=variables,
+                timeout_s=settings.request_timeout_s,
+            )
+            opt_repo.attach_prove_it(run_id, prove_res)
+    except (ProviderError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.output == "json":
+        print(json.dumps({"run_id": run_id, **result, "prove_it": prove_res}, indent=2))
+    else:
+        tr = result["token_report"]
+        usage = result["optimizer_usage"]
+        pct_str = f"{tr['token_change_pct']:+.1f}%" if tr["token_change_pct"] is not None else "unknown"
+        opt_cost = f"${usage['estimated_cost_usd']:.6f}" if usage["estimated_cost_usd"] is not None else "unknown"
+        print(f"Optimizer Run : {run_id} ({result['provider']} / {result['model_id']})")
+        print(f"Input Tokens  : {tr['original_input_tokens']} -> {tr['rewritten_input_tokens']} ({pct_str}, via {tr['counted_by']})")
+        print(f"Optimizer Cost: {usage['total_tokens']} tokens | {usage['total_latency_ms']} ms | {opt_cost}")
+        print(f"Verification  : {'PASSED' if result['verification']['passed'] else 'FAILED'} (attempts={result['verification']['attempts']})")
+        if result["clarifying_question"]:
+            print(f"Question      : {result['clarifying_question']}")
+        if result["assumptions"]:
+            print(f"Assumptions   : {'; '.join(result['assumptions'])}")
+        print(f"Note          : {result['explanation_note']}")
+        print("\n--- Rewritten Prompt ---\n" + result["rewritten_prompt"])
+        if result["diff"]:
+            print("\n--- Diff ---\n" + result["diff"])
+        if prove_res:
+            print(
+                f"\n--- Run Both ---\n"
+                f"Original : out={prove_res['original']['output_tokens']} think={prove_res['original']['thinking_tokens']} lat={prove_res['original']['latency_ms']}ms\n"
+                f"Rewrite  : out={prove_res['rewritten']['output_tokens']} think={prove_res['rewritten']['thinking_tokens']} lat={prove_res['rewritten']['latency_ms']}ms"
+            )
+    return 0 if result["verification"]["passed"] else 1
+
+
 def main(argv: Optional[List[str]] = None, settings: Optional[Settings] = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -136,6 +286,9 @@ def main(argv: Optional[List[str]] = None, settings: Optional[Settings] = None) 
         for ds in seeded:
             print(f"Seeded {ds['name']}: {len(ds['cases'])} cases")
         return 0
+
+    if args.command == "optimize":
+        return asyncio.run(_run_optimize_cli(args, cfg))
 
     if args.command == "eval":
         return asyncio.run(_run_eval_cli(args, cfg))

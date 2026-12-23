@@ -59,6 +59,18 @@ def test_write_run_evaluate_compare_e2e(tmp_path: Path):
             assert badge.is_visible()
             assert "FAKE PROVIDER" in badge.inner_text()
 
+            # 0. HOME SCREEN (OPTIMIZER): Optimize a messy prompt, run both, send to Playground
+            page.fill("#opt-txt-prompt", "Hi there, please kindly classify {{message}} cleanly.")
+            page.click("#opt-btn-run")
+            page.wait_for_selector("#opt-results-box:not(.hidden)")
+            assert "VERIFIED" in page.locator("#opt-verify-badge").inner_text()
+            page.click("#opt-btn-run-both")
+            page.wait_for_selector("#opt-prove-results:not(.hidden)")
+            assert "Original Output" in page.locator("#opt-prove-results").inner_text()
+
+            # Switch to Playground
+            page.click("button[data-nav='playground']")
+
             # 1. WRITE: Save immutable v1 and v2, then diff them
             page.fill("#txt-system-prompt", "Classify sentiment cleanly.")
             page.fill("#txt-user-prompt", "Classify message:\n<msg>\n{{message}}\n</msg>")

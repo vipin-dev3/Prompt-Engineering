@@ -16,6 +16,7 @@ from promptstudio.api.routes.evals import router as evals_router
 from promptstudio.api.routes.health import router as health_router
 from promptstudio.api.routes.injection import router as injection_router
 from promptstudio.api.routes.labs import router as labs_router
+from promptstudio.api.routes.optimizer import router as optimizer_router
 from promptstudio.api.routes.playground import router as playground_router
 from promptstudio.api.routes.prompts import router as prompts_router
 from promptstudio.api.routes.templates import router as templates_router
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     application.include_router(health_router)
+    application.include_router(optimizer_router)
     application.include_router(playground_router)
     application.include_router(prompts_router)
     application.include_router(datasets_router)

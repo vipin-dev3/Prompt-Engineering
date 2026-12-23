@@ -24,7 +24,10 @@
       </div>
 
       <nav aria-label="Primary" role="tablist" class="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1 sm:pb-0">
-        <button type="button" role="tab" aria-selected="true" data-nav="playground" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white">
+        <button type="button" role="tab" aria-selected="true" data-nav="optimizer" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white">
+          Optimize
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-nav="playground" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
           Playground
         </button>
         <button type="button" role="tab" aria-selected="false" data-nav="datasets" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -70,8 +73,185 @@
       <button type="button" id="btn-banner-dismiss" aria-label="Dismiss message" class="shrink-0 font-semibold underline">Dismiss</button>
     </div>
 
+    <!-- Prompt Optimizer Home View -->
+    <section id="view-optimizer" aria-label="Prompt Optimizer" class="space-y-4">
+      <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm font-bold">Prompt Optimizer (Meaning Before Brevity)</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Analyze, extract intent, rewrite plainly, verify meaning in a separate call, and measure exact token change.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="opt-sel-sample" aria-label="Load messy sample prompt" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs max-w-xs"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-8 space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="opt-txt-prompt" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Messy or Draft Prompt</label>
+              <span class="text-[11px] font-mono text-slate-500">Ctrl/Cmd + Enter to optimize</span>
+            </div>
+            <textarea
+              id="opt-txt-prompt"
+              rows="6"
+              placeholder="Paste any messy, repetitive, or contradictory prompt here..."
+              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 text-xs font-mono leading-relaxed focus:border-indigo-500"
+            ></textarea>
+          </div>
+          <div class="lg:col-span-4 space-y-3 flex flex-col justify-between">
+            <div class="space-y-3">
+              <div>
+                <label for="opt-sel-provider" class="block text-xs font-semibold mb-1">Provider</label>
+                <select id="opt-sel-provider" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-mono">
+                  <option value="gemini">Gemini (Real API)</option>
+                </select>
+              </div>
+              <div>
+                <label for="opt-sel-model" class="block text-xs font-semibold mb-1">Model</label>
+                <select id="opt-sel-model" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-mono"></select>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <button type="button" id="opt-btn-run" class="w-full px-4 py-2.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm disabled:opacity-50">
+                Optimize &amp; Verify Prompt
+              </button>
+              <div id="opt-lbl-status" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Idle</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="opt-error-box" class="hidden rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 p-3 text-xs text-rose-800 dark:text-rose-200" role="alert"></div>
+      </div>
+
+      <div id="opt-empty-state" class="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+        Load a sample or paste your prompt above to run the 7-step analyzer, rewriter, verifier, and real token measurement.
+      </div>
+
+      <div id="opt-results-box" class="hidden space-y-4">
+        <!-- Conflict question (only when ambiguity changes result) -->
+        <div id="opt-question-card" class="hidden rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-2">
+          <div class="text-xs font-bold text-amber-900 dark:text-amber-200">Clarifying Question (Conflict / Gap Detected)</div>
+          <p id="opt-question-text" class="text-xs text-amber-900 dark:text-amber-100"></p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <input id="opt-inp-conflict-answer" type="text" placeholder="Answer here to resolve and re-optimize..." aria-label="Clarifying question answer" class="flex-1 min-w-[200px] rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs" />
+            <button type="button" id="opt-btn-reoptimize" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white">
+              Re-Optimize With Answer
+            </button>
+          </div>
+        </div>
+
+        <!-- Assumptions -->
+        <div id="opt-assumptions-card" class="hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-1.5">
+          <div class="text-xs font-bold text-slate-700 dark:text-slate-200">Assumptions Stated Openly</div>
+          <ul id="opt-assumptions-list" class="list-disc list-inside text-xs text-slate-600 dark:text-slate-300 space-y-0.5"></ul>
+        </div>
+
+        <!-- Verification & Token Metrics -->
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="opt-verify-badge" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold"></span>
+            <span id="opt-verify-summary" class="text-xs text-slate-600 dark:text-slate-300"></span>
+          </div>
+          <p id="opt-verify-details" class="text-[11px] font-mono text-slate-500 dark:text-slate-400"></p>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs font-mono">
+            <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5">
+              <div class="text-[10px] uppercase text-slate-500">Original Input Tokens</div>
+              <div id="opt-metric-orig-tok" class="font-bold mt-0.5">—</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5">
+              <div class="text-[10px] uppercase text-slate-500">Rewritten Input Tokens</div>
+              <div id="opt-metric-new-tok" class="font-bold mt-0.5">—</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5">
+              <div class="text-[10px] uppercase text-slate-500">Measured Change</div>
+              <div id="opt-metric-delta" class="font-bold mt-0.5">—</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5">
+              <div class="text-[10px] uppercase text-slate-500">Optimizer Self Usage</div>
+              <div id="opt-metric-self-cost" class="font-bold mt-0.5">—</div>
+            </div>
+          </div>
+          <p id="opt-lbl-explanation" class="text-xs text-indigo-700 dark:text-indigo-300 font-medium"></p>
+        </div>
+
+        <!-- Side-by-Side Original vs Rewrite + Diff -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 shadow-sm">
+            <h3 class="text-xs font-bold uppercase text-slate-500">Original Prompt</h3>
+            <pre id="opt-pre-original" class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs font-mono whitespace-pre-wrap max-h-64 overflow-y-auto"></pre>
+          </div>
+          <div class="rounded-xl border border-indigo-300 dark:border-indigo-800 bg-white dark:bg-slate-900 p-4 space-y-2 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase text-indigo-600 dark:text-indigo-400">Rewritten Prompt</h3>
+              <div class="flex items-center gap-2">
+                <button type="button" id="opt-btn-copy" class="px-2.5 py-1 rounded text-[11px] font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Copy</button>
+                <button type="button" id="opt-btn-send-playground" class="px-2.5 py-1 rounded text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white">Send to Playground</button>
+              </div>
+            </div>
+            <pre id="opt-pre-rewrite" class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs font-mono whitespace-pre-wrap max-h-64 overflow-y-auto"></pre>
+          </div>
+        </div>
+
+        <details class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm" open>
+          <summary class="text-xs font-bold cursor-pointer select-none">Line Diff, Analysis &amp; Extracted Intent</summary>
+          <div class="mt-3 space-y-4">
+            <pre id="opt-pre-diff" class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs font-mono whitespace-pre-wrap max-h-48 overflow-y-auto"></pre>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+              <div class="space-y-1.5">
+                <h4 class="font-bold text-slate-700 dark:text-slate-300">Step 1: Analysis</h4>
+                <ul id="opt-analysis-list" class="space-y-1"></ul>
+              </div>
+              <div class="space-y-1.5">
+                <h4 class="font-bold text-slate-700 dark:text-slate-300">Step 2: Extracted Intent</h4>
+                <ul id="opt-intent-list" class="space-y-1"></ul>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Step 7: Prove It ("Run both") -->
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+            <div>
+              <h3 class="text-sm font-bold">Prove It: Run Both on the Same Model</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Execute original vs rewrite side-by-side to compare real outputs, output tokens, reasoning tokens, and latency.</p>
+            </div>
+            <button type="button" id="opt-btn-run-both" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">
+              Run Both Prompts
+            </button>
+          </div>
+          <div id="opt-prove-vars-box" class="space-y-2"></div>
+          <div id="opt-prove-results" class="hidden space-y-3">
+            <p id="opt-prove-deltas" class="text-xs font-mono text-indigo-600 dark:text-indigo-300"></p>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 space-y-2">
+                <div class="text-xs font-bold">Original Output</div>
+                <div id="opt-prove-orig-meta" class="text-[11px] font-mono text-slate-500"></div>
+                <pre id="opt-prove-orig-out" class="text-xs font-mono whitespace-pre-wrap max-h-56 overflow-y-auto"></pre>
+              </div>
+              <div class="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-slate-50 dark:bg-slate-950 p-3 space-y-2">
+                <div class="text-xs font-bold text-emerald-700 dark:text-emerald-400">Rewritten Output</div>
+                <div id="opt-prove-new-meta" class="text-[11px] font-mono text-slate-500"></div>
+                <pre id="opt-prove-new-out" class="text-xs font-mono whitespace-pre-wrap max-h-56 overflow-y-auto"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Optimizer Runs -->
+      <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 shadow-sm">
+        <h3 class="text-xs font-bold uppercase text-slate-500">Recent Optimizer Runs</h3>
+        <div id="opt-history-list" class="space-y-1.5"></div>
+      </div>
+    </section>
+
     <!-- Playground View -->
-    <section id="view-playground" aria-label="Prompt Playground" class="space-y-4">
+    <section id="view-playground" aria-label="Prompt Playground" class="hidden space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- Left: Prompt Editor & Variables -->
         <div class="lg:col-span-7 space-y-4">

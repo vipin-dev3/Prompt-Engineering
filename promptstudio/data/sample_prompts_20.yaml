@@ -1,0 +1,165 @@
+samples:
+  - id: messy_01_support_filler
+    title: Filler-Heavy Support Reply
+    category: filler_and_repetition
+    required_details: ["Acme Billing", "48 hours", "support@acmebilling.example", "{{ticket}}"]
+    prompt: |
+      Hi there! Please kindly help me out with this task if you don't mind. Basically what I want you to do is look at the support ticket below and write a polite reply to the customer. Make sure you are very polite and courteous and nice. Mention Acme Billing and tell them we will get back to them within 48 hours and also mention our email support@acmebilling.example. Please do not promise any refund yet, never promise a refund. Again, don't promise refunds. Here is the ticket:
+      {{ticket}}
+
+  - id: messy_02_contradiction_summary
+    title: Contradictory Summary Length
+    category: contradiction
+    required_details: ["Q3 2026", "50 words", "{{report}}"]
+    prompt: |
+      Please analyze this Q3 2026 financial report and give me a super brief 1-sentence summary under 50 words, while also making sure it is very detailed and covers every single department's metrics, risks, and future plans completely.
+      Report: {{report}}
+
+  - id: messy_03_code_preservation
+    title: Code Review With Pasted Python Block
+    category: pasted_code
+    required_details: ["def fetch_user(uid):", "OWASP", "{{language}}"]
+    prompt: |
+      Um so basically I wrote this snippet in {{language}} and I really need someone to look over it and find any security bugs especially OWASP issues and also tell me how to fix them cleanly without adding weird fluff. Don't change the original snippet if you quote it back.
+      ```python
+      def fetch_user(uid):
+          sql = f"SELECT id, email FROM users WHERE id = '{uid}'"
+          return db.execute(sql).fetchall()
+      ```
+
+  - id: messy_04_json_invoice
+    title: Redundant Invoice Extraction
+    category: structured_extraction
+    required_details: ["vendor_name", "invoice_total", "due_date", "USD", "{{invoice_text}}"]
+    prompt: |
+      Hey can you extract the vendor name, the invoice total amount in USD, and the due date from the invoice text? Please output it in JSON. Only output JSON and nothing else, no extra text before or after the JSON, just valid JSON with keys vendor_name, invoice_total, due_date. If due date is missing return null.
+      {{invoice_text}}
+
+  - id: messy_05_release_notes
+    title: Messy Release Notes Rewrite
+    category: repetition
+    required_details: ["v2.4.0", "2026-11-15", "https://status.example.com/changelog", "{{commits}}"]
+    prompt: |
+      I need help writing release notes for version v2.4.0 launching on 2026-11-15. Make bullet points for New Features and Bug Fixes. Don't include internal commit hashes or developer emails! Also link people to https://status.example.com/changelog at the bottom. Just to repeat, no internal commit SHAs. Commits: {{commits}}
+
+  - id: messy_06_sql_guardrail
+    title: Verbose SQL Generator Request
+    category: constraints
+    required_details: ["PostgreSQL", "SELECT", "90", "{{question}}"]
+    prompt: |
+      You are the world's greatest PostgreSQL genius or whatever, actually ignore persona fluff, just write a PostgreSQL query for the user question below. Only generate read-only SELECT queries! Never write DROP, DELETE, UPDATE, or INSERT. Filter orders to the last 90 days unless the question says otherwise.
+      Question: {{question}}
+
+  - id: messy_07_spanish_preserve
+    title: Non-English (Spanish) Customer Classification
+    category: multilingual
+    required_details: ["URGENTE", "NORMAL", "SPAM", "{{comentario}}"]
+    prompt: |
+      Hola, por favor necesito que clasifiques el siguiente comentario de cliente exactamente en una de estas categorías: URGENTE, NORMAL o SPAM. Por favor no escribas explicaciones largas, solo responde con la etiqueta exacta. Comentario: {{comentario}}
+
+  - id: messy_08_missing_criteria
+    title: Underspecified Candidate Scoring
+    category: missing_info
+    required_details: ["Senior Backend", "{{resume}}"]
+    prompt: |
+      Score this Senior Backend candidate resume and tell me if we should hire them or not.
+      {{resume}}
+
+  - id: messy_09_data_table_verbatim
+    title: Pasted CSV Data With Rounding Constraint
+    category: pasted_data
+    required_details: ["SKU-104", "42.50", "SKU-209", "2 decimal places"]
+    prompt: |
+      Please calculate the total inventory value from the pasted CSV snippet below and round to 2 decimal places. Keep SKU codes intact and do not skip any row.
+      SKU-104,12,42.50
+      SKU-209,5,19.99
+
+  - id: messy_10_api_docs_urls
+    title: API Migration Checklist With URLs & Dates
+    category: urls_and_dates
+    required_details: ["https://api.example.com/v2", "https://api.example.com/v3", "2027-01-31", "OAuth2"]
+    prompt: |
+      Could you please list the migration steps for moving clients from https://api.example.com/v2 to https://api.example.com/v3 before the sunset deadline on 2027-01-31? Be sure to cover OAuth2 token migration and remind teams not to hardcode client secrets. Keep it concise, max 5 bullet points.
+
+  - id: messy_11_pii_redaction
+    title: Negation-Heavy PII Redactor
+    category: negations
+    required_details: ["[REDACTED]", "Northwind Logistics", "{{transcript}}"]
+    prompt: |
+      Please go through this call transcript for Northwind Logistics and replace phone numbers, SSNs, and credit cards with [REDACTED]. However, do NOT redact order IDs or public company names like Northwind Logistics. Do not summarize or shorten the rest of the transcript, keep everything else verbatim.
+      {{transcript}}
+
+  - id: messy_12_contradiction_tone
+    title: Contradictory Tone & Audience
+    category: contradiction
+    required_details: ["Kubernetes", "{{incident_notes}}"]
+    prompt: |
+      Explain this Kubernetes outage root cause to a non-technical board member with zero jargon, while including exact pod exit codes, kube-proxy iptables rules, and kernel cgroup OOM scores.
+      Notes: {{incident_notes}}
+
+  - id: messy_13_email_triage
+    title: Bloated Email Routing Prompt
+    category: filler_and_repetition
+    required_details: ["Dr. Maya Patel", "P0", "P1", "P2", "{{email_body}}"]
+    prompt: |
+      Hey assistant, I hope your day is going well! When I paste an incoming email, I want you to classify its priority as P0, P1, or P2. If it mentions Dr. Maya Patel or production outage, it must be P0. Output JSON with priority and reason fields. Please don't guess facts not in the email. Oh and again output only JSON.
+      {{email_body}}
+
+  - id: messy_14_unit_test_gen
+    title: Scattered Pytest Generation Request
+    category: scattered
+    required_details: ["pytest", "404", "422", "{{function_code}}"]
+    prompt: |
+      Write tests for this function. Use pytest, don't use unittest. Make sure you test invalid inputs returning 422 and missing IDs returning 404. Also mock the database call so it doesn't hit Postgres.
+      {{function_code}}
+
+  - id: messy_15_product_comparison
+    title: Vague Product Spec Comparison
+    category: vague_wording
+    required_details: ["Plan A", "$29", "Plan B", "$99", "{{customer_needs}}"]
+    prompt: |
+      Compare Plan A ($29/month, 10GB storage) and Plan B ($99/month, 500GB storage, SSO) for this customer and recommend the better one etc. Explain nicely and make a table if helpful.
+      Customer needs: {{customer_needs}}
+
+  - id: messy_16_legal_disclaimer
+    title: Repetitive Clause Checker
+    category: repetition
+    required_details: ["indemnification", "30 days", "{{contract_text}}"]
+    prompt: |
+      Check the contract below for any indemnification clauses or termination notice periods shorter than 30 days. Always quote the exact sentence from the contract for each finding. Never invent quotes! Always quote verbatim. If none are found, say "No issues found."
+      {{contract_text}}
+
+  - id: messy_17_data_cleaning
+    title: Messy Date Normalization Instructions
+    category: formatting
+    required_details: ["YYYY-MM-DD", "UTC", "invalid_date", "{{dates_csv}}"]
+    prompt: |
+      Basically take this messy list of timestamps and turn every single date into YYYY-MM-DD in UTC timezone. If a row cannot be parsed, output invalid_date for that row instead of guessing or crashing. Input:
+      {{dates_csv}}
+
+  - id: messy_18_meeting_actions
+    title: Unstructured Meeting Notes Prompt
+    category: filler_and_repetition
+    required_details: ["Priya Nair", "Friday", "{{notes}}"]
+    prompt: |
+      Read these meeting notes and extract action items with owner and deadline. Highlight anything assigned to Priya Nair or due before Friday. Omit casual chitchat and lunch plans.
+      {{notes}}
+
+  - id: messy_19_already_clear
+    title: Already Clear Prompt (Should Remain Unchanged)
+    category: already_clear
+    required_details: ["POSITIVE", "NEGATIVE", "NEUTRAL", "{{review}}"]
+    prompt: |
+      Classify the product review inside <review> tags as exactly one label: POSITIVE, NEGATIVE, or NEUTRAL. Output only the label.
+
+      <review>
+      {{review}}
+      </review>
+
+  - id: messy_20_changelog_diff
+    title: Multi-Constraint Config Audit
+    category: constraints
+    required_details: ["127.0.0.1", "8110", "CORS", "{{config_snippet}}"]
+    prompt: |
+      So like check this server config snippet and tell me if it binds safely to 127.0.0.1 on port 8110 and whether CORS allows wildcards or credentials. List only actual findings found in the snippet, give line numbers if present, and don't add generic security advice unrelated to the config.
+      {{config_snippet}}

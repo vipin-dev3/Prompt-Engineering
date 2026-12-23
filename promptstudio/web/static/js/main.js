@@ -9,6 +9,7 @@ import { initDatasets } from "./datasets.js";
 import { initEvals } from "./evals.js";
 import { initInjectionLab } from "./injection.js";
 import { initLabs } from "./labs.js";
+import { initOptimizer } from "./optimizer.js";
 import { initPlayground, loadRunHistory } from "./playground.js";
 import { initTemplatesView } from "./templates_view.js";
 import { initTheme } from "./theme.js";
@@ -39,6 +40,7 @@ function createBannerController() {
 function initNavigation(hooks) {
   const navButtons = document.querySelectorAll(".nav-tab");
   const views = {
+    optimizer: document.getElementById("view-optimizer"),
     playground: document.getElementById("view-playground"),
     datasets: document.getElementById("view-datasets"),
     evals: document.getElementById("view-evals"),
@@ -61,6 +63,7 @@ function initNavigation(hooks) {
     Object.entries(views).forEach(([key, section]) => {
       section.classList.toggle("hidden", key !== target);
     });
+    if (target === "optimizer" && hooks.optimizer) hooks.optimizer.refreshHistory();
     if (target === "history") loadRunHistory();
     if (target === "datasets" && hooks.datasets) hooks.datasets.refresh();
     if (target === "evals" && hooks.evals) hooks.evals.refresh();
@@ -100,6 +103,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const pg = initPlayground({ health, showBanner });
+    hooks.optimizer = initOptimizer({
+      health,
+      showBanner,
+      applyToPlayground: pg.setDraftPrompt,
+      switchToPlayground: () => activateTab("playground"),
+    });
     hooks.datasets = initDatasets({
       showBanner,
       onDatasetsChanged: () => hooks.evals && hooks.evals.refresh(),
