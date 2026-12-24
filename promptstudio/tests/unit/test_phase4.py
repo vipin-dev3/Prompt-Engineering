@@ -30,26 +30,18 @@ def test_structure_checks_have_no_numeric_score_and_flag_missing_parts():
 
 
 @pytest.mark.asyncio
-async def test_assistant_rewrite_produces_diff_and_never_auto_accepts():
-    fake = FakeProvider(
-        responder=lambda req: json.dumps(
-            {
-                "critique": ["Missing explicit output labels."],
-                "rewritten_system_prompt": "Classify into POSITIVE or NEGATIVE only.",
-                "rewritten_user_prompt": "<msg>\n{{message}}\n</msg>",
-                "changes": [{"change": "Added XML tags", "rationale": "Isolate untrusted input"}],
-            }
-        )
-    )
+async def test_assistant_rewrite_reuses_optimizer_with_diff_and_never_auto_accepts():
     res = await critique_and_rewrite_prompt(
-        provider=fake,
+        provider=FakeProvider(),
         model_id="gemini-3.8-flash",
         system_prompt="Classify text",
-        user_prompt="{{message}}",
+        user_prompt="Hi there! Please kindly classify {{message}} cleanly.",
     )
     assert res["auto_accepted"] is False
-    assert "-{{message}}" in res["user_diff"]
-    assert "+<msg>" in res["user_diff"]
+    assert res["verification"]["passed"] is True
+    assert res["token_report"]["original_input_tokens"] is not None
+    assert "{{message}}" in res["rewritten_user_prompt"]
+    assert res["user_diff"] != ""
 
 
 def test_weak_filter_and_sandbox_fix_prototype_bypasses():

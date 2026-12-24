@@ -298,6 +298,8 @@ async def optimize_prompt(
     original_prompt: str,
     conflict_answer: str = "",
     required_details: Optional[List[str]] = None,
+    goal: str = "",
+    failure_examples: Optional[List[Dict[str, Any]]] = None,
     timeout_s: float = 60.0,
 ) -> Dict[str, Any]:
     """Execute the 7-step Prompt Optimizer pipeline using real provider calls."""
@@ -306,6 +308,12 @@ async def optimize_prompt(
 
     tracked_calls: List[Tuple[str, ModelResponse]] = []
     det_extracted = extract_deterministic_details(original_prompt, required_details=required_details)
+
+    extra_context = ""
+    if goal.strip():
+        extra_context += f"\nOptimization Goal: {goal.strip()}"
+    if failure_examples:
+        extra_context += f"\nObserved Failure Examples:\n{json.dumps(failure_examples[:5], ensure_ascii=False, indent=2)}"
 
     # --- Steps 1 & 2: Analyze + Extract Intent ---
     analyze_sys = (
@@ -323,6 +331,7 @@ async def optimize_prompt(
         "5. missing_information: omitted format, audience, criteria, or bounds that would force guessing.\n"
         "6. already_clear: true ONLY if the prompt is already concise, unambiguous, free of fluff/contradictions, and needs no rewrite.\n"
         "7. intent: extract language, task, inputs, constraints, output_format, names, numbers, dates, negations, examples, urls, variables ({{var}}), and pasted data/code blocks that must remain verbatim.\n\n"
+        f"{extra_context}\n\n"
         f"<original_prompt>\n{original_prompt}\n</original_prompt>"
     )
     analyze_resp = await provider.generate(
@@ -351,7 +360,13 @@ async def optimize_prompt(
             analyzed.analysis.missing_information,
         ]
     )
-    if analyzed.analysis.already_clear and not has_issues and not conflict_answer.strip():
+    if (
+        analyzed.analysis.already_clear
+        and not has_issues
+        and not conflict_answer.strip()
+        and not goal.strip()
+        and not failure_examples
+    ):
         det_check = verify_deterministic_preservation(
             original_prompt, original_prompt, required_details=required_details
         )
@@ -416,6 +431,10 @@ async def optimize_prompt(
         }
         if conflict_answer.strip():
             payload["user_conflict_resolution"] = conflict_answer.strip()
+        if goal.strip():
+            payload["optimization_goal"] = goal.strip()
+        if failure_examples:
+            payload["observed_failure_examples"] = failure_examples[:5]
         if retry_feedback is not None:
             payload["previous_verification_failure_fix_required"] = retry_feedback
 

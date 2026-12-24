@@ -20,6 +20,7 @@ export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayg
   const btnRewrite = document.getElementById("btn-asst-rewrite");
 
   const rewritePanel = document.getElementById("asst-rewrite-panel");
+  const optMetaEl = document.getElementById("asst-optimizer-meta");
   const critiqueList = document.getElementById("asst-critique-list");
   const changesList = document.getElementById("asst-changes-list");
   const preDiff = document.getElementById("asst-diff-pre");
@@ -115,6 +116,15 @@ export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayg
       });
       latestRewrite = rewrite;
       rewritePanel.classList.remove("hidden");
+
+      if (optMetaEl) {
+        const tr = rewrite.token_report || {};
+        const v = rewrite.verification || {};
+        const pct = tr.token_change_pct != null ? `${tr.token_change_pct > 0 ? "+" : ""}${tr.token_change_pct}%` : "unknown";
+        optMetaEl.textContent =
+          `Optimizer Rewrite | Verification: ${v.passed ? "PASSED" : "FAILED"} | ` +
+          `Tokens: ${tr.original_input_tokens ?? "unknown"} -> ${tr.rewritten_input_tokens ?? "unknown"} (${pct})`;
+      }
 
       critiqueList.replaceChildren();
       (rewrite.critique || []).forEach((c) => {

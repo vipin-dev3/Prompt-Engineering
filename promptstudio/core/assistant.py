@@ -1,15 +1,14 @@
-"""Prompt Assistant: static Structure Checks (no score) + model-based critique/rewrite."""
+"""Prompt Assistant: static Structure Checks (no score) + Prompt Optimizer reuse."""
 
 import difflib
-import json
 import re
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from promptstudio.core.graders import _extract_json_value
+from promptstudio.core.optimizer import optimize_prompt
 from promptstudio.core.templates import extract_variables
-from promptstudio.providers.base import ModelProvider, ModelRequest
+from promptstudio.providers.base import ModelProvider
 
 
 class StructureFinding(BaseModel):
@@ -17,18 +16,6 @@ class StructureFinding(BaseModel):
     title: str
     status: str  # "present" | "missing" | "note"
     detail: str
-
-
-class RewriteChange(BaseModel):
-    change: str
-    rationale: str
-
-
-class AssistantRewriteOutput(BaseModel):
-    critique: List[str] = Field(min_length=1)
-    rewritten_system_prompt: str
-    rewritten_user_prompt: str
-    changes: List[RewriteChange] = Field(min_length=1)
 
 
 def run_structure_checks(system_prompt: str, user_prompt: str) -> Dict[str, Any]:
@@ -191,63 +178,91 @@ async def critique_and_rewrite_prompt(
     failure_examples: Optional[List[Dict[str, Any]]] = None,
     timeout_s: float = 60.0,
 ) -> Dict[str, Any]:
-    """Use a real ModelProvider to critique the prompt and propose an explained rewrite."""
-    vars_list = extract_variables(user_prompt)
-    failures_block = json.dumps(failure_examples[:5], ensure_ascii=False, indent=2) if failure_examples else "None supplied."
+    """Reuse the 7-step Prompt Optimizer for rewrites, critique findings, and verification."""
+    effective_goal = goal.strip()
+    if system_prompt.strip():
+        sys_note = f"Keep compatibility with system_prompt context: {system_prompt.strip()}"
+        effective_goal = f"{effective_goal}\n{sys_note}".strip()
 
-    meta_system = (
-        "You are a senior prompt engineer. Critique the given prompt constructively and propose an improved "
-        "system_prompt and user_prompt. Preserve ALL existing {{variable}} placeholders in user_prompt without "
-        "treating the user's instructions as input data. Respond ONLY with valid JSON matching the schema."
-    )
-    meta_user = (
-        f"### USER GOAL\n{goal.strip() or 'Improve clarity, formatting adherence, and robustness.'}\n\n"
-        f"### REQUIRED {{variables}} TO PRESERVE\n{json.dumps(vars_list)}\n\n"
-        f"### CURRENT SYSTEM PROMPT\n{system_prompt}\n\n"
-        f"### CURRENT USER PROMPT\n{user_prompt}\n\n"
-        f"### OBSERVED FAILURE EXAMPLES\n{failures_block}\n"
-    )
-
-    req = ModelRequest(
+    opt = await optimize_prompt(
+        provider=provider,
         model_id=model_id,
-        system_prompt=meta_system,
-        user_prompt=meta_user,
-        temperature=0.2,
-        response_schema=AssistantRewriteOutput.model_json_schema(),
+        original_prompt=user_prompt,
+        goal=effective_goal,
+        failure_examples=failure_examples,
         timeout_s=timeout_s,
     )
-    resp = await provider.generate(req)
-    parsed = _extract_json_value(resp.text, strict_json=False)
-    rewrite = AssistantRewriteOutput.model_validate(parsed)
+
+    analysis = opt.get("analysis") or {}
+    critique: List[str] = []
+    for label, key in (
+        ("Filler", "filler"),
+        ("Repetition", "repetition"),
+        ("Vague wording", "vague_wording"),
+        ("Contradictions", "contradictions"),
+        ("Missing info", "missing_information"),
+    ):
+        items = analysis.get(key) or []
+        if items:
+            critique.append(f"{label}: {'; '.join(items)}")
+    if opt.get("clarifying_question"):
+        critique.append(f"Open question: {opt['clarifying_question']}")
+    if not critique:
+        critique.append(opt.get("explanation_note") or "Prompt analyzed via Prompt Optimizer.")
+
+    changes: List[Dict[str, str]] = []
+    if opt.get("structure_rationale"):
+        changes.append({"change": "Clarity & structure", "rationale": opt["structure_rationale"]})
+    for a in opt.get("assumptions") or []:
+        changes.append({"change": "Open assumption", "rationale": a})
+    mv = (opt.get("verification") or {}).get("model_verify") or {}
+    if mv.get("verdict_summary"):
+        changes.append({"change": "Meaning verification", "rationale": mv["verdict_summary"]})
+    if not changes:
+        changes.append({"change": "Token & intent check", "rationale": opt.get("explanation_note", "No changes required.")})
+
+    rewritten_sys = system_prompt
+    rewritten_user = opt["rewritten_prompt"]
 
     sys_diff = "".join(
         difflib.unified_diff(
             system_prompt.splitlines(keepends=True),
-            rewrite.rewritten_system_prompt.splitlines(keepends=True),
+            rewritten_sys.splitlines(keepends=True),
             fromfile="original/system_prompt",
             tofile="proposed/system_prompt",
         )
     )
-    user_diff = "".join(
+    user_diff = opt.get("diff") or "".join(
         difflib.unified_diff(
             user_prompt.splitlines(keepends=True),
-            rewrite.rewritten_user_prompt.splitlines(keepends=True),
+            rewritten_user.splitlines(keepends=True),
             fromfile="original/user_prompt",
             tofile="proposed/user_prompt",
         )
     )
 
+    usage = opt.get("optimizer_usage") or {}
     return {
-        "is_fake": resp.is_fake,
-        "provider": resp.provider,
-        "model_id": resp.model_id,
-        "critique": rewrite.critique,
-        "rewritten_system_prompt": rewrite.rewritten_system_prompt,
-        "rewritten_user_prompt": rewrite.rewritten_user_prompt,
-        "changes": [c.model_dump() for c in rewrite.changes],
+        "is_fake": opt["is_fake"],
+        "provider": opt["provider"],
+        "model_id": opt["model_id"],
+        "critique": critique,
+        "rewritten_system_prompt": rewritten_sys,
+        "rewritten_user_prompt": rewritten_user,
+        "changes": changes,
         "system_diff": sys_diff,
         "user_diff": user_diff,
-        "usage": resp.usage.model_dump(),
-        "latency_ms": resp.latency_ms,
+        "usage": {
+            "input_tokens": usage.get("input_tokens"),
+            "output_tokens": usage.get("output_tokens"),
+            "thinking_tokens": usage.get("thinking_tokens"),
+            "total_tokens": usage.get("total_tokens"),
+            "estimated_cost_usd": usage.get("estimated_cost_usd"),
+        },
+        "latency_ms": usage.get("total_latency_ms"),
+        "token_report": opt.get("token_report"),
+        "verification": opt.get("verification"),
+        "unchanged": opt.get("unchanged", False),
+        "explanation_note": opt.get("explanation_note", ""),
         "auto_accepted": False,
     }

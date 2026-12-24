@@ -42,6 +42,21 @@ def test_assistant_structure_check_and_templates_api(tmp_path: Path):
         assert ren.status_code == 200
         assert "&lt;/payload &gt;" in ren.json()["rendered_user_prompt"]
 
+        rw = client.post(
+            "/api/assistant/rewrite",
+            json={
+                "provider": "fake",
+                "model_id": "gemini-3.8-flash",
+                "system_prompt": "Classify sentiment.",
+                "user_prompt": "Hi there! Please kindly classify {{message}} neatly.",
+            },
+        )
+        assert rw.status_code == 200
+        rw_body = rw.json()["rewrite"]
+        assert rw_body["auto_accepted"] is False
+        assert rw_body["verification"]["passed"] is True
+        assert "{{message}}" in rw_body["rewritten_user_prompt"]
+
 
 def test_injection_scan_and_attack_suite_api(tmp_path: Path):
     with _client(tmp_path) as client:
