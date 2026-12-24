@@ -82,6 +82,12 @@ export function initLabs({ health, showBanner }) {
         return;
       }
       renderComparison(fsResults, res.comparison);
+      if (res.note) {
+        const noteEl = document.createElement("p");
+        noteEl.className = "text-xs text-slate-600 dark:text-slate-300 font-medium";
+        noteEl.textContent = res.note;
+        fsResults.prepend(noteEl);
+      }
     } catch (err) {
       showBanner(`Few-Shot Lab failed: ${err.message}`, "error");
     } finally {
@@ -116,6 +122,12 @@ export function initLabs({ health, showBanner }) {
         return;
       }
       renderComparison(cotResults, res.comparison);
+      if (res.note) {
+        const noteEl = document.createElement("p");
+        noteEl.className = "text-xs text-slate-600 dark:text-slate-300 font-medium";
+        noteEl.textContent = res.note;
+        cotResults.prepend(noteEl);
+      }
     } catch (err) {
       showBanner(`CoT Lab failed: ${err.message}`, "error");
     } finally {

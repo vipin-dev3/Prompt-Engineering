@@ -33,9 +33,10 @@ def compare_eval_runs(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
         for res in r.get("results", []):
             cid = res["case_id"]
             if cid not in case_meta:
+                raw_idx = res.get("case_index")
                 case_meta[cid] = {
                     "case_id": cid,
-                    "case_index": res.get("case_index", 0),
+                    "case_index": raw_idx if raw_idx is not None else 0,
                     "input_vars": res.get("input_vars", {}),
                     "expected": res.get("expected"),
                     "grader_type": res.get("grader_type", ""),
@@ -43,7 +44,7 @@ def compare_eval_runs(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     ordered_case_ids = [
         c["case_id"]
-        for c in sorted(case_meta.values(), key=lambda x: x["case_index"])
+        for c in sorted(case_meta.values(), key=lambda x: x["case_index"] if x["case_index"] is not None else 0)
     ]
     if not ordered_case_ids:
         ordered_case_ids = [c["case_id"] for c in base_summary.get("per_case", [])]
@@ -76,6 +77,10 @@ def compare_eval_runs(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
 
         p_val = mcnemar_exact_p(wins, regressions)
         warnings: List[str] = []
+        if set(base_per_case.keys()) != set(t_per_case.keys()):
+            warnings.append(
+                "Baseline and target have mismatched case IDs (dataset may have been modified or re-seeded between runs). Re-run both on the current dataset for exact per-case pairing."
+            )
         if total_cases < 20:
             warnings.append(
                 f"Sample too small (N={total_cases} < 20 cases) to draw reliable general conclusions."

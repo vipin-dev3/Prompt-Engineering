@@ -92,6 +92,31 @@ def test_mcnemar_exact_p_conclusive_on_large_discordant_split():
     assert cmp["pairwise"][0]["warnings"] == []
 
 
+def test_compare_supports_three_targets_and_none_case_index():
+    r1 = _fake_eval_run("r1", "v1", [True, False, False])
+    r2 = _fake_eval_run("r2", "v2", [True, True, False])
+    r3 = _fake_eval_run("r3", "v3", [True, True, True])
+    for res in r1["results"]:
+        res["case_index"] = None
+    cmp = compare_eval_runs([r1, r2, r3])
+    assert len(cmp["targets"]) == 3
+    assert len(cmp["pairwise"]) == 2
+    assert cmp["pairwise"][1]["wins"] == 2
+    assert cmp["pairwise"][1]["regressions"] == 0
+
+
+def test_compare_warns_on_mismatched_case_ids():
+    r1 = _fake_eval_run("r1", "v1", [False, False, False])
+    r2 = _fake_eval_run("r2", "v2", [True, True, True])
+    # Simulate stale run with different case IDs
+    for idx, c in enumerate(r1["summary"]["per_case"]):
+        c["case_id"] = f"old-{idx}"
+    for idx, res in enumerate(r1["results"]):
+        res["case_id"] = f"old-{idx}"
+    cmp = compare_eval_runs([r1, r2])
+    assert any("mismatched case IDs" in w for w in cmp["pairwise"][0]["warnings"])
+
+
 @pytest.mark.asyncio
 async def test_self_consistency_lab_real_majority_vote(tmp_path: Path):
     calls = {"i": 0}

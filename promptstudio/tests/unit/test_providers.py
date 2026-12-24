@@ -104,3 +104,16 @@ async def test_gemini_provider_timeout_exhausted():
 
     with pytest.raises(ProviderTimeoutError):
         await provider.generate(ModelRequest(model_id="gemini-3.8-flash", user_prompt="Hi"))
+
+
+def test_gemini_retry_delay_parses_rate_limit_hint():
+    from promptstudio.providers.gemini import _compute_retry_delay_s
+
+    d = _compute_retry_delay_s(
+        attempt=0,
+        kind="rate_limit",
+        exc=RuntimeError("429 RESOURCE_EXHAUSTED. Please retry in 18.5s."),
+        base_backoff_s=0.8,
+        max_backoff_s=8.0,
+    )
+    assert 19.5 <= d <= 65.0

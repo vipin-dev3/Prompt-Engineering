@@ -322,6 +322,11 @@ class DatasetRepository:
         category: str,
         cases: List[Dict[str, Any]],
     ) -> Dict[str, Any]:
+        # Assign deterministic seed case IDs so restarts / `seed` never orphan eval_results
+        stable_cases = [
+            {**case, "id": case.get("id") or f"seed:{name}:{idx}"}
+            for idx, case in enumerate(cases)
+        ]
         with get_connection(self._db_path) as conn:
             existing = conn.execute("SELECT id FROM datasets WHERE name = ?", (name,)).fetchone()
             if existing:
@@ -331,14 +336,14 @@ class DatasetRepository:
                     (description, category, dataset_id),
                 )
                 conn.execute("DELETE FROM dataset_cases WHERE dataset_id = ?", (dataset_id,))
-                self._insert_cases(conn, dataset_id, cases)
+                self._insert_cases(conn, dataset_id, stable_cases)
                 return self.get_dataset(dataset_id)  # type: ignore[return-value]
         return self.create_dataset(
             name=name,
             description=description,
             category=category,
             is_seed=True,
-            cases=cases,
+            cases=stable_cases,
         )
 
     def add_cases(self, dataset_id: str, cases: List[Dict[str, Any]]) -> int:

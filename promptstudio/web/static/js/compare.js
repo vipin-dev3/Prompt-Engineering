@@ -13,14 +13,23 @@ export function initCompare({ health, showBanner }) {
   const selProviderB = document.getElementById("cmp-sel-provider-b");
   const selModelB = document.getElementById("cmp-sel-model-b");
   const selVersionB = document.getElementById("cmp-sel-version-b");
+  const selProviderC = document.getElementById("cmp-sel-provider-c");
+  const selModelC = document.getElementById("cmp-sel-model-c");
+  const selVersionC = document.getElementById("cmp-sel-version-c");
   const inpRepeats = document.getElementById("cmp-inp-repeats");
   const btnRunCompare = document.getElementById("btn-run-compare");
+  const confirmBox = document.getElementById("cmp-confirm-box");
+  const confirmMsg = document.getElementById("cmp-confirm-msg");
+  const btnConfirmYes = document.getElementById("btn-cmp-confirm-yes");
+  const btnConfirmNo = document.getElementById("btn-cmp-confirm-no");
 
   const selRunA = document.getElementById("cmp-sel-run-a");
   const selRunB = document.getElementById("cmp-sel-run-b");
+  const selRunC = document.getElementById("cmp-sel-run-c");
   const btnCompareSaved = document.getElementById("btn-compare-saved");
 
   const resultsBox = document.getElementById("compare-results-container");
+  let pendingComparePayload = null;
 
   function populateProviderSelect(sel) {
     if (health.fake_provider_enabled) {
@@ -46,8 +55,10 @@ export function initCompare({ health, showBanner }) {
 
   populateProviderSelect(selProviderA);
   populateProviderSelect(selProviderB);
+  if (selProviderC) populateProviderSelect(selProviderC);
   populateModelSelect(selModelA, 0);
   populateModelSelect(selModelB, Math.min(1, (health.configured_models || []).length - 1));
+  if (selModelC) populateModelSelect(selModelC, 0);
 
   async function refresh() {
     // Datasets
@@ -65,7 +76,13 @@ export function initCompare({ health, showBanner }) {
     }
 
     // Prompt versions
-    [selVersionA, selVersionB].forEach((sel) => sel.replaceChildren());
+    [selVersionA, selVersionB, selVersionC].filter(Boolean).forEach((sel) => sel.replaceChildren());
+    if (selVersionC) {
+      const noneOpt = document.createElement("option");
+      noneOpt.value = "";
+      noneOpt.textContent = "-- None (compare 2) --";
+      selVersionC.appendChild(noneOpt);
+    }
     try {
       const { prompts } = await listPrompts();
       const versions = [];
@@ -87,13 +104,26 @@ export function initCompare({ health, showBanner }) {
         o2.textContent = v.label;
         if (idx === Math.min(1, versions.length - 1)) o2.selected = true;
         selVersionB.appendChild(o2);
+
+        if (selVersionC) {
+          const o3 = document.createElement("option");
+          o3.value = v.id;
+          o3.textContent = v.label;
+          selVersionC.appendChild(o3);
+        }
       });
     } catch {
       // ignore
     }
 
     // Saved eval runs
-    [selRunA, selRunB].forEach((sel) => sel.replaceChildren());
+    [selRunA, selRunB, selRunC].filter(Boolean).forEach((sel) => sel.replaceChildren());
+    if (selRunC) {
+      const noneRun = document.createElement("option");
+      noneRun.value = "";
+      noneRun.textContent = "-- None (compare 2 runs) --";
+      selRunC.appendChild(noneRun);
+    }
     try {
       const { runs } = await listEvalRuns(40);
       (runs || []).forEach((r, idx) => {
@@ -112,9 +142,48 @@ export function initCompare({ health, showBanner }) {
         o2.textContent = label;
         if (idx === Math.min(1, runs.length - 1)) o2.selected = true;
         selRunB.appendChild(o2);
+
+        if (selRunC) {
+          const o3 = document.createElement("option");
+          o3.value = r.id;
+          o3.textContent = label;
+          selRunC.appendChild(o3);
+        }
       });
     } catch {
       // ignore
+    }
+  }
+
+  async function executeCompare(payload) {
+    btnRunCompare.disabled = true;
+    btnRunCompare.textContent = "Running Compare...";
+    if (confirmBox) confirmBox.classList.add("hidden");
+    try {
+      const res = await runAndCompare(payload);
+      if (res.requires_confirmation) {
+        pendingComparePayload = { ...payload, confirm_over_limit: true };
+        if (confirmBox && confirmMsg) {
+          confirmMsg.textContent =
+            `Estimated compare cost $${res.estimate.estimated_max_cost_usd.toFixed(4)} ` +
+            `(${res.estimate.total_calls} calls) exceeds limit $${res.estimate.max_cost_limit_usd.toFixed(2)}. Proceed?`;
+          confirmBox.classList.remove("hidden");
+        } else {
+          showBanner(
+            `Estimated compare cost $${res.estimate.estimated_max_cost_usd} exceeds limit $${res.estimate.max_cost_limit_usd}.`,
+            "warn"
+          );
+        }
+        return;
+      }
+      pendingComparePayload = null;
+      renderComparison(resultsBox, res.comparison);
+      await refresh();
+    } catch (err) {
+      showBanner(`Comparison failed: ${err.message}`, "error");
+    } finally {
+      btnRunCompare.disabled = false;
+      btnRunCompare.textContent = "Run & Compare Targets";
     }
   }
 
@@ -127,43 +196,42 @@ export function initCompare({ health, showBanner }) {
       showBanner("Save at least one prompt version in Playground before running a version/model comparison.", "warn");
       return;
     }
-
-    btnRunCompare.disabled = true;
-    btnRunCompare.textContent = "Running Compare...";
-    try {
-      const res = await runAndCompare({
-        dataset_id: selDataset.value,
-        repeats: Math.max(1, Math.min(10, Number.parseInt(inpRepeats.value || "1", 10) || 1)),
-        targets: [
-          { prompt_version_id: selVersionA.value, provider: selProviderA.value, model_id: selModelA.value },
-          { prompt_version_id: selVersionB.value, provider: selProviderB.value, model_id: selModelB.value },
-        ],
-        confirm_over_limit: false,
-      });
-      if (res.requires_confirmation) {
-        showBanner(
-          `Estimated compare cost $${res.estimate.estimated_max_cost_usd} exceeds limit $${res.estimate.max_cost_limit_usd}. Reduce repeats or raise limit in .env.`,
-          "warn"
-        );
-        return;
-      }
-      renderComparison(resultsBox, res.comparison);
-      await refresh();
-    } catch (err) {
-      showBanner(`Comparison failed: ${err.message}`, "error");
-    } finally {
-      btnRunCompare.disabled = false;
-      btnRunCompare.textContent = "Run & Compare Targets";
+    const targets = [
+      { prompt_version_id: selVersionA.value, provider: selProviderA.value, model_id: selModelA.value },
+      { prompt_version_id: selVersionB.value, provider: selProviderB.value, model_id: selModelB.value },
+    ];
+    if (selVersionC && selVersionC.value) {
+      targets.push({ prompt_version_id: selVersionC.value, provider: selProviderC.value, model_id: selModelC.value });
     }
+    await executeCompare({
+      dataset_id: selDataset.value,
+      repeats: Math.max(1, Math.min(10, Number.parseInt(inpRepeats.value || "1", 10) || 1)),
+      targets,
+      confirm_over_limit: false,
+    });
   });
+
+  if (btnConfirmYes) {
+    btnConfirmYes.addEventListener("click", () => {
+      if (pendingComparePayload) executeCompare(pendingComparePayload);
+    });
+  }
+  if (btnConfirmNo) {
+    btnConfirmNo.addEventListener("click", () => {
+      pendingComparePayload = null;
+      if (confirmBox) confirmBox.classList.add("hidden");
+    });
+  }
 
   btnCompareSaved.addEventListener("click", async () => {
     if (!selRunA.value || !selRunB.value) {
       showBanner("Select two saved eval runs to compare.", "warn");
       return;
     }
+    const runIds = [selRunA.value, selRunB.value];
+    if (selRunC && selRunC.value) runIds.push(selRunC.value);
     try {
-      const res = await compareExistingRuns([selRunA.value, selRunB.value]);
+      const res = await compareExistingRuns(runIds);
       renderComparison(resultsBox, res.comparison);
     } catch (err) {
       showBanner(`Compare failed: ${err.message}`, "error");

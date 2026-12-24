@@ -228,13 +228,14 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
       rowTop.className = "flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]";
       const statusSpan = document.createElement("span");
       statusSpan.className = res.passed ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-bold text-rose-700 dark:text-rose-400";
-      statusSpan.textContent = `Case #${(res.case_index ?? 0) + 1} (repeat ${res.repeat_index + 1}) · ${res.passed ? "PASS" : "FAIL"} (${res.score})`;
+      const caseNumLabel = res.case_index != null ? `#${res.case_index + 1}` : "#?";
+      statusSpan.textContent = `Case ${caseNumLabel} (repeat ${res.repeat_index + 1}) · ${res.passed ? "PASS" : "FAIL"} (${res.score})`;
 
       const metaSpan = document.createElement("span");
       metaSpan.className = "text-slate-500";
       const rLat = res.latency_ms != null ? `${res.latency_ms} ms` : "unknown";
       const rCost = res.cost_usd != null ? `$${Number(res.cost_usd).toFixed(6)}` : "unknown";
-      metaSpan.textContent = `${res.grader_type} · ${rLat} · ${rCost}`;
+      metaSpan.textContent = `${res.grader_type || "—"} · ${rLat} · ${rCost}`;
 
       rowTop.appendChild(statusSpan);
       rowTop.appendChild(metaSpan);

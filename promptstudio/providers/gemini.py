@@ -2,6 +2,7 @@
 
 import asyncio
 import random
+import re
 import time
 from typing import Any, AsyncIterator, Dict, Optional, Tuple
 
@@ -40,6 +41,27 @@ def _is_retryable_exception(exc: Exception) -> Tuple[bool, str]:
     if "503" in msg or "unavailable" in msg or "timed out" in msg or "connection" in msg:
         return True, "transient"
     return False, "unknown"
+
+
+_RETRY_AFTER_RE = re.compile(r"(?:retry\s+in\s+|retryDelay['\":\s]+)(\d+(?:\.\d+)?)s", re.IGNORECASE)
+
+
+def _compute_retry_delay_s(
+    *,
+    attempt: int,
+    kind: str,
+    exc: Exception,
+    base_backoff_s: float,
+    max_backoff_s: float,
+) -> float:
+    delay = min(max_backoff_s, base_backoff_s * (2**attempt))
+    delay += random.uniform(0.0, 0.25 * delay)
+    if kind == "rate_limit":
+        m = _RETRY_AFTER_RE.search(str(exc))
+        if m:
+            hinted = float(m.group(1))
+            delay = max(delay, min(65.0, hinted + 1.0))
+    return delay
 
 
 def _extract_text_and_thinking(response: Any) -> Tuple[str, str, Optional[str]]:
@@ -177,8 +199,13 @@ class GeminiProvider(ModelProvider):
                         raise RateLimitError(f"Gemini rate limit exceeded: {exc}") from exc
                     raise ProviderError(f"Gemini request failed: {exc}") from exc
 
-                delay = min(self._max_backoff_s, self._base_backoff_s * (2**attempt))
-                delay += random.uniform(0.0, 0.25 * delay)
+                delay = _compute_retry_delay_s(
+                    attempt=attempt,
+                    kind=kind,
+                    exc=exc,
+                    base_backoff_s=self._base_backoff_s,
+                    max_backoff_s=self._max_backoff_s,
+                )
                 await asyncio.sleep(delay)
 
         raise ProviderError(f"Gemini request failed after retries: {last_exc}")
@@ -253,8 +280,13 @@ class GeminiProvider(ModelProvider):
                         raise RateLimitError(f"Gemini rate limit exceeded: {exc}") from exc
                     raise ProviderError(f"Gemini stream failed: {exc}") from exc
 
-                delay = min(self._max_backoff_s, self._base_backoff_s * (2**attempt))
-                delay += random.uniform(0.0, 0.25 * delay)
+                delay = _compute_retry_delay_s(
+                    attempt=attempt,
+                    kind=kind,
+                    exc=exc,
+                    base_backoff_s=self._base_backoff_s,
+                    max_backoff_s=self._max_backoff_s,
+                )
                 await asyncio.sleep(delay)
 
         raise ProviderError(f"Gemini stream failed after retries: {last_exc}")

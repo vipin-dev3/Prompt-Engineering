@@ -198,8 +198,10 @@ async def execute_eval(
         )
 
         total_cost = resp.usage.estimated_cost_usd
-        if grade.judge_usage and grade.judge_usage.estimated_cost_usd is not None:
-            if total_cost is not None:
+        if case["grader_type"] == "llm_judge":
+            if grade.judge_usage is None or grade.judge_usage.estimated_cost_usd is None:
+                total_cost = None
+            elif total_cost is not None:
                 total_cost = round(total_cost + grade.judge_usage.estimated_cost_usd, 8)
 
         return {
