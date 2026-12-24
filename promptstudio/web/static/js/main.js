@@ -56,6 +56,7 @@ function initNavigation(hooks) {
     navButtons.forEach((b) => {
       const active = b.dataset.nav === target;
       b.setAttribute("aria-selected", String(active));
+      b.setAttribute("tabindex", active ? "0" : "-1");
       b.className = active
         ? "nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white"
         : "nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800";
@@ -74,8 +75,31 @@ function initNavigation(hooks) {
     if (target === "templates" && hooks.templates) hooks.templates.refresh();
   }
 
-  navButtons.forEach((btn) => {
+  const tabsArr = Array.from(navButtons);
+  tabsArr.forEach((btn, idx) => {
+    btn.setAttribute("tabindex", btn.getAttribute("aria-selected") === "true" ? "0" : "-1");
     btn.addEventListener("click", () => activateTab(btn.dataset.nav));
+    btn.addEventListener("keydown", (e) => {
+      let nextIdx = null;
+      if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabsArr.length;
+      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabsArr.length) % tabsArr.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = tabsArr.length - 1;
+      if (nextIdx !== null) {
+        e.preventDefault();
+        tabsArr[nextIdx].focus();
+        activateTab(tabsArr[nextIdx].dataset.nav);
+      }
+    });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const banner = document.getElementById("banner-status");
+      if (banner && !banner.classList.contains("hidden")) {
+        banner.classList.add("hidden");
+      }
+    }
   });
 
   document.getElementById("btn-refresh-history").addEventListener("click", loadRunHistory);

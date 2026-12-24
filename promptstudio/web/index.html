@@ -650,9 +650,9 @@
             <button type="button" data-lab-tab="consistency" class="lab-subtab px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700">Self-Consistency</button>
             <button type="button" data-lab-tab="chain" class="lab-subtab px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700">Prompt Chaining</button>
           </div>
-          <div class="flex items-center gap-2 text-xs">
-            <select id="labs-sel-provider" aria-label="Lab provider" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 font-mono"><option value="gemini">Gemini</option></select>
-            <select id="labs-sel-model" aria-label="Lab model" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 font-mono"></select>
+          <div class="flex flex-wrap items-center gap-2 text-xs max-w-full">
+            <select id="labs-sel-provider" aria-label="Lab provider" class="max-w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 font-mono"><option value="gemini">Gemini</option></select>
+            <select id="labs-sel-model" aria-label="Lab model" class="max-w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 font-mono"></select>
           </div>
         </div>
 
@@ -660,7 +660,7 @@
         <div id="lab-panel-fewshot" class="space-y-3">
           <p class="text-xs text-slate-600 dark:text-slate-400">Runs Zero-Shot, One-Shot, Few-Shot, and Reversed Few-Shot through the real eval engine on your selected dataset.</p>
           <div class="flex flex-wrap items-center gap-3 text-xs">
-            <select id="lab-fs-dataset" aria-label="Few-shot dataset" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 font-mono"></select>
+            <select id="lab-fs-dataset" aria-label="Few-shot dataset" class="max-w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 font-mono"></select>
             <input id="lab-fs-limit" type="number" min="1" max="50" value="10" aria-label="Case limit" class="w-24 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 font-mono" />
             <label class="inline-flex items-center gap-1.5"><input id="lab-fs-reverse" type="checkbox" checked /> Include reversed order</label>
             <button type="button" id="btn-lab-run-fewshot" class="px-4 py-1.5 rounded-lg font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">Run Few-Shot Comparison</button>
@@ -672,7 +672,7 @@
         <div id="lab-panel-cot" class="hidden space-y-3">
           <p class="text-xs text-slate-600 dark:text-slate-400">Compares Direct vs. Step-by-Step prompting on real runs. Modern reasoning models already reason internally, so step-by-step prompting may show no gain—only trust measured deltas.</p>
           <div class="flex flex-wrap items-center gap-3 text-xs">
-            <select id="lab-cot-dataset" aria-label="CoT dataset" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 font-mono"></select>
+            <select id="lab-cot-dataset" aria-label="CoT dataset" class="max-w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 font-mono"></select>
             <input id="lab-cot-limit" type="number" min="1" max="50" value="10" aria-label="Case limit" class="w-24 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 font-mono" />
             <button type="button" id="btn-lab-run-cot" class="px-4 py-1.5 rounded-lg font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">Run Direct vs Step-by-Step</button>
           </div>

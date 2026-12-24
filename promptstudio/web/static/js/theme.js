@@ -6,8 +6,7 @@ const STORAGE_KEY = "promptstudio_theme";
 
 export function initTheme(toggleBtn) {
   const saved = localStorage.getItem(STORAGE_KEY);
-  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const isDark = saved ? saved === "dark" : prefersDark || true;
+  const isDark = saved ? saved === "dark" : true;
   applyTheme(isDark, toggleBtn);
 
   toggleBtn.addEventListener("click", () => {

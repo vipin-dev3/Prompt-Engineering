@@ -126,10 +126,18 @@ def test_write_run_evaluate_compare_e2e(tmp_path: Path):
             page.wait_for_selector("#compare-results-container >> text=Baseline:")
             assert "Case #22" in page.locator("#compare-results-container").inner_text()
 
-            # Mobile viewport check (no horizontal overflow)
+            # Mobile viewport check (no horizontal overflow across views)
             page.set_viewport_size({"width": 375, "height": 812})
-            overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
-            assert overflow is False
+            for nav_name in ("optimizer", "playground", "datasets", "evals", "compare", "labs", "assistant", "injection", "templates"):
+                page.click(f"button[data-nav='{nav_name}']")
+                overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+                assert overflow is False, f"Horizontal overflow detected on mobile view: {nav_name}"
+
+            # Keyboard tablist navigation check
+            opt_tab = page.locator("button[data-nav='optimizer']")
+            opt_tab.focus()
+            page.keyboard.press("ArrowRight")
+            assert page.locator("button[data-nav='playground']").get_attribute("aria-selected") == "true"
 
             browser.close()
     finally:
