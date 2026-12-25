@@ -2,8 +2,8 @@
 
 import math
 from pathlib import Path
-import jsonschema
 
+import jsonschema
 from promptstudio.core.sql_sandbox import execute_sandboxed_sql
 from promptstudio.data.seed_datasets import (
     ENTITY_SCHEMA,
@@ -87,4 +87,7 @@ def test_seed_datasets_counts_and_reference_verification(tmp_path: Path):
         if isinstance(computed, str):
             assert case["expected"] == computed
         else:
-            assert math.isclose(float(case["expected"]), float(computed), rel_tol=1e-6, abs_tol=1e-6)
+            expected_val = case["expected"]
+            assert isinstance(expected_val, (int, float, str))
+            assert isinstance(computed, (int, float))
+            assert math.isclose(float(expected_val), float(computed), rel_tol=1e-6, abs_tol=1e-6)

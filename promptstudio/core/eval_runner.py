@@ -107,7 +107,9 @@ async def estimate_eval_cost(
     judge_cases = sum(1 for c in cases if c.get("grader_type") == "llm_judge")
     if judge_cases > 0 and max_cost is not None:
         j_model = config.judge_model_id or config.model_id
-        j_cost = compute_cost_usd(j_model, judge_cases * config.repeats * 500, judge_cases * config.repeats * 200)
+        j_cost = compute_cost_usd(
+            j_model, judge_cases * config.repeats * 500, judge_cases * config.repeats * 200
+        )
         if j_cost is not None:
             max_cost = round(max_cost + j_cost, 8)
 
@@ -220,15 +222,13 @@ async def execute_eval(
             "error_message": None,
         }
 
-    tasks = [
-        _eval_single(case, rep)
-        for case in cases
-        for rep in range(config.repeats)
-    ]
+    tasks = [_eval_single(case, rep) for case in cases for rep in range(config.repeats)]
     raw_results = await asyncio.gather(*tasks)
     raw_results.sort(key=lambda r: (r["case_index"], r["repeat_index"]))
 
-    summary = _compute_summary(cases=cases, results=raw_results, repeats=config.repeats, is_fake=provider.is_fake)
+    summary = _compute_summary(
+        cases=cases, results=raw_results, repeats=config.repeats, is_fake=provider.is_fake
+    )
     eval_repo.save_results_and_complete(
         run_id=run_id,
         results=raw_results,
@@ -282,6 +282,9 @@ def _compute_summary(
             }
         )
 
+    p50_latency = _percentile(latencies, 0.50)
+    p95_latency = _percentile(latencies, 0.95)
+
     return {
         "is_fake": is_fake,
         "total_cases": len(cases),
@@ -291,8 +294,8 @@ def _compute_summary(
         "overall_pass_rate": round(passed_exec / total_exec, 4) if total_exec else 0.0,
         "mean_score": round(statistics.mean(scores), 4) if scores else 0.0,
         "score_stddev": round(statistics.pstdev(scores), 4) if len(scores) > 1 else 0.0,
-        "p50_latency_ms": round(_percentile(latencies, 0.50), 2) if latencies else None,
-        "p95_latency_ms": round(_percentile(latencies, 0.95), 2) if latencies else None,
+        "p50_latency_ms": round(p50_latency, 2) if p50_latency is not None else None,
+        "p95_latency_ms": round(p95_latency, 2) if p95_latency is not None else None,
         "total_input_tokens": sum(in_tokens) if in_tokens else None,
         "total_output_tokens": sum(out_tokens) if out_tokens else None,
         "total_thinking_tokens": sum(think_tokens) if think_tokens else None,

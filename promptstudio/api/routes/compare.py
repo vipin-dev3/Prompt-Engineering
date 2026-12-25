@@ -1,6 +1,6 @@
 """Compare API routes: compare existing eval runs or launch new runs to compare."""
 
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from promptstudio.core.compare import compare_eval_runs
 from promptstudio.core.config import Settings, get_settings
 from promptstudio.core.eval_runner import EvalRunConfig, estimate_eval_cost, execute_eval
-from promptstudio.providers.base import ProviderConfigError
+from promptstudio.providers.base import ModelProvider, ProviderConfigError
 from promptstudio.providers.registry import get_provider
 from promptstudio.storage.repositories import DatasetRepository, EvalRepository, PromptRepository
 
@@ -70,7 +70,7 @@ async def run_and_compare(
     if not ds["cases"]:
         raise HTTPException(status_code=400, detail=f"Dataset '{ds['name']}' has no cases.")
 
-    resolved_configs: List[tuple[EvalRunConfig, object]] = []
+    resolved_configs: List[Tuple[EvalRunConfig, ModelProvider]] = []
     for idx, t in enumerate(req.targets):
         sys_p = t.system_prompt
         usr_p = t.user_prompt
@@ -83,7 +83,9 @@ async def run_and_compare(
         if t.prompt_version_id:
             ver = prompt_repo.get_version(t.prompt_version_id)
             if ver is None:
-                raise HTTPException(status_code=404, detail=f"Prompt version '{t.prompt_version_id}' not found.")
+                raise HTTPException(
+                    status_code=404, detail=f"Prompt version '{t.prompt_version_id}' not found."
+                )
             p_name = t.label or f"{ver['prompt_name']} v{ver['version_number']}"
             sys_p = ver["system_prompt"]
             usr_p = ver["user_prompt"]
@@ -93,7 +95,9 @@ async def run_and_compare(
             thinking = ver["params"].get("thinking_level")
 
         if not usr_p or not usr_p.strip():
-            raise HTTPException(status_code=400, detail=f"Target {idx + 1} requires a prompt_version_id or user_prompt.")
+            raise HTTPException(
+                status_code=400, detail=f"Target {idx + 1} requires a prompt_version_id or user_prompt."
+            )
 
         try:
             provider = get_provider(t.provider, settings=settings)
@@ -122,7 +126,7 @@ async def run_and_compare(
         total_calls = 0
         for cfg, provider in resolved_configs:
             est = await estimate_eval_cost(
-                provider=provider,  # type: ignore[arg-type]
+                provider=provider,
                 config=cfg,
                 cases=ds["cases"],
                 settings=settings,
@@ -147,7 +151,7 @@ async def run_and_compare(
     runs = []
     for cfg, provider in resolved_configs:
         run = await execute_eval(
-            provider=provider,  # type: ignore[arg-type]
+            provider=provider,
             config=cfg,
             cases=ds["cases"],
             settings=settings,

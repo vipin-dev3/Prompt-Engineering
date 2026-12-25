@@ -232,7 +232,9 @@ class PromptRepository:
             ).fetchone()
         return self._hydrate_version(dict(row)) if row else None
 
-    def get_version_by_number(self, prompt_identifier: str, version_number: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    def get_version_by_number(
+        self, prompt_identifier: str, version_number: Optional[int] = None
+    ) -> Optional[Dict[str, Any]]:
         prompt = self.get_prompt_by_id_or_name(prompt_identifier)
         if not prompt or not prompt["versions"]:
             return None
@@ -324,8 +326,7 @@ class DatasetRepository:
     ) -> Dict[str, Any]:
         # Assign deterministic seed case IDs so restarts / `seed` never orphan eval_results
         stable_cases = [
-            {**case, "id": case.get("id") or f"seed:{name}:{idx}"}
-            for idx, case in enumerate(cases)
+            {**case, "id": case.get("id") or f"seed:{name}:{idx}"} for idx, case in enumerate(cases)
         ]
         with get_connection(self._db_path) as conn:
             existing = conn.execute("SELECT id FROM datasets WHERE name = ?", (name,)).fetchone()

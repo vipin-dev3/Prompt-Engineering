@@ -54,7 +54,9 @@ def _resolve_prompt_and_dataset(
     if req.prompt_version_id:
         ver = prompt_repo.get_version(req.prompt_version_id)
         if ver is None:
-            raise HTTPException(status_code=404, detail=f"Prompt version '{req.prompt_version_id}' not found.")
+            raise HTTPException(
+                status_code=404, detail=f"Prompt version '{req.prompt_version_id}' not found."
+            )
         prompt_name = f"{ver['prompt_name']} v{ver['version_number']}"
         system_prompt = ver["system_prompt"]
         user_prompt = ver["user_prompt"]
@@ -67,7 +69,9 @@ def _resolve_prompt_and_dataset(
             thinking = ver["params"].get("thinking_level")
 
     if not user_prompt or not user_prompt.strip():
-        raise HTTPException(status_code=400, detail="Either prompt_version_id or non-empty user_prompt is required.")
+        raise HTTPException(
+            status_code=400, detail="Either prompt_version_id or non-empty user_prompt is required."
+        )
 
     cfg = EvalRunConfig(
         prompt_version_id=req.prompt_version_id,

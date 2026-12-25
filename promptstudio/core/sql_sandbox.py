@@ -5,7 +5,7 @@ import sqlite3
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, List, Tuple
 
 DEFAULT_ECOMMERCE_SEED_SQL = """
 CREATE TABLE customers (

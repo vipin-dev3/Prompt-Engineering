@@ -44,7 +44,9 @@ def compare_eval_runs(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     ordered_case_ids = [
         c["case_id"]
-        for c in sorted(case_meta.values(), key=lambda x: x["case_index"] if x["case_index"] is not None else 0)
+        for c in sorted(
+            case_meta.values(), key=lambda x: x["case_index"] if x["case_index"] is not None else 0
+        )
     ]
     if not ordered_case_ids:
         ordered_case_ids = [c["case_id"] for c in base_summary.get("per_case", [])]
@@ -124,7 +126,9 @@ def compare_eval_runs(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
                     round(t_cost - b_cost, 8) if b_cost is not None and t_cost is not None else None
                 ),
                 "mcnemar_p_value": p_val,
-                "statistically_conclusive": total_cases >= 20 and discordant >= 6 and (p_val is not None and p_val < 0.05),
+                "statistically_conclusive": total_cases >= 20
+                and discordant >= 6
+                and (p_val is not None and p_val < 0.05),
                 "warnings": warnings,
             }
         )
@@ -133,14 +137,16 @@ def compare_eval_runs(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
     run_case_lookup = {}
     for r in runs:
         per_case_map = {c["case_id"]: c for c in (r.get("summary") or {}).get("per_case", [])}
-        first_raw_by_case = {}
+        first_raw_by_case: Dict[str, Dict[str, Any]] = {}
         for res in r.get("results", []):
             first_raw_by_case.setdefault(res["case_id"], res)
         run_case_lookup[r["id"]] = (per_case_map, first_raw_by_case)
 
     case_matrix: List[Dict[str, Any]] = []
     for cid in ordered_case_ids:
-        meta = case_meta.get(cid, {"case_id": cid, "case_index": 0, "input_vars": {}, "expected": None, "grader_type": ""})
+        meta = case_meta.get(
+            cid, {"case_id": cid, "case_index": 0, "input_vars": {}, "expected": None, "grader_type": ""}
+        )
         base_stats = run_case_lookup[baseline["id"]][0].get(cid, {})
         base_pass = float(base_stats.get("pass_rate", 0.0)) >= 0.5
 

@@ -1,7 +1,6 @@
 """Real-model Technique Labs: Few-Shot/Ordering, CoT, Self-Consistency, and Prompt Chaining."""
 
 import asyncio
-import json
 import re
 from collections import Counter
 from typing import Any, Dict, List, Optional
@@ -9,10 +8,10 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 from promptstudio.core.compare import compare_eval_runs
-from promptstudio.core.config import Settings, compute_cost_usd
+from promptstudio.core.config import Settings
 from promptstudio.core.eval_runner import EvalRunConfig, estimate_eval_cost, execute_eval
 from promptstudio.core.graders import _extract_number, _normalize_label_text, grade_case
-from promptstudio.core.templates import extract_variables, render_single_pass
+from promptstudio.core.templates import render_single_pass
 from promptstudio.providers.base import ModelProvider, ModelRequest
 from promptstudio.storage.repositories import EvalRepository
 
@@ -271,7 +270,11 @@ async def run_cot_lab(
 
     configs = [
         ("direct", "Reply concisely with only the final answer.", direct_user),
-        ("step_by_step", "Think step by step and show intermediate calculations before stating Final Answer.", cot_user),
+        (
+            "step_by_step",
+            "Think step by step and show intermediate calculations before stating Final Answer.",
+            cot_user,
+        ),
     ]
 
     if not confirm_over_limit:

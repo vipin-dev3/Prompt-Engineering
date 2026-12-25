@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-
 from promptstudio.cli.main import main as cli_main
 from promptstudio.core.config import Settings
 from promptstudio.core.eval_runner import EvalRunConfig, estimate_eval_cost, execute_eval
@@ -36,7 +35,9 @@ def test_immutable_versions_and_diff(tmp_path: Path):
     assert v1["version_number"] == 1
     assert v2["version_number"] == 2
     # v1 remains untouched
-    assert repo.get_version(v1["id"])["user_prompt"] == "Classify: {{message}}"
+    v1_fetched = repo.get_version(v1["id"])
+    assert v1_fetched is not None
+    assert v1_fetched["user_prompt"] == "Classify: {{message}}"
 
     diff = repo.diff_versions(v1["id"], v2["id"])
     assert "-Classify: {{message}}" in diff["user_diff"]
@@ -54,9 +55,21 @@ async def test_bad_prompt_scores_lower_than_good_prompt_and_repeats_measure_spre
     ds = ds_repo.create_dataset(
         name="mini_sentiment",
         cases=[
-            {"input_vars": {"message": "Great product!"}, "expected": "LITERAL_POSITIVE", "grader_type": "normalized_label"},
-            {"input_vars": {"message": "Oh great, delayed 4 hours."}, "expected": "SARCASTIC_NEGATIVE", "grader_type": "normalized_label"},
-            {"input_vars": {"message": "Broken on arrival."}, "expected": "LITERAL_NEGATIVE", "grader_type": "normalized_label"},
+            {
+                "input_vars": {"message": "Great product!"},
+                "expected": "LITERAL_POSITIVE",
+                "grader_type": "normalized_label",
+            },
+            {
+                "input_vars": {"message": "Oh great, delayed 4 hours."},
+                "expected": "SARCASTIC_NEGATIVE",
+                "grader_type": "normalized_label",
+            },
+            {
+                "input_vars": {"message": "Broken on arrival."},
+                "expected": "LITERAL_NEGATIVE",
+                "grader_type": "normalized_label",
+            },
         ],
     )
 
@@ -132,7 +145,8 @@ async def test_cost_estimate_flags_over_limit(tmp_path: Path):
         settings=settings,
     )
     assert est.exceeds_limit is True
-    assert est.estimated_max_cost_usd > settings.max_cost_limit_usd if hasattr(settings, "max_cost_limit_usd") else est.estimated_max_cost_usd > 0.00001
+    assert est.estimated_max_cost_usd is not None
+    assert est.estimated_max_cost_usd > 0.00001
 
 
 def test_cli_eval_exit_codes(tmp_path: Path, capsys):

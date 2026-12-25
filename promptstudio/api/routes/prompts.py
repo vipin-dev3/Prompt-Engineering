@@ -1,6 +1,6 @@
 """Prompt versioning and diffing API routes."""
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field

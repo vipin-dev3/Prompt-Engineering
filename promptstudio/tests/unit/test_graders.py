@@ -1,8 +1,8 @@
 """Unit tests for all 7 graders and the read-only SQL sandbox."""
 
 import json
-import pytest
 
+import pytest
 from promptstudio.core.graders import grade_case
 from promptstudio.core.sql_sandbox import execute_sandboxed_sql, validate_read_only_sql
 from promptstudio.providers.fake import FakeProvider

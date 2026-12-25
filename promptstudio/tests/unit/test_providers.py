@@ -3,7 +3,6 @@
 from types import SimpleNamespace
 
 import pytest
-
 from promptstudio.providers.base import (
     ModelRequest,
     ProviderConfigError,
@@ -33,6 +32,7 @@ async def test_fake_provider_marks_is_fake_and_streams():
             chunks.append(ch.delta_text)
         if ch.done:
             final_resp = ch.response
+    assert final_resp is not None
     assert "".join(chunks) == final_resp.text
     assert final_resp.is_fake is True
 
@@ -68,7 +68,11 @@ async def test_gemini_provider_retries_transient_error_and_extracts_usage():
         return SimpleNamespace(candidates=[cand], usage_metadata=usage, text="Final real text")
 
     provider = GeminiProvider(api_key="test-key-not-used", max_retries=2, base_backoff_s=0.01)
-    provider._client = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate_content)))
+    setattr(
+        provider,
+        "_client",
+        SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate_content))),
+    )
 
     resp = await provider.generate(ModelRequest(model_id="gemini-3.8-flash", user_prompt="Hi"))
     assert calls["n"] == 2
@@ -88,7 +92,11 @@ async def test_gemini_provider_raises_on_empty_response():
         return SimpleNamespace(candidates=[], usage_metadata=None, text="")
 
     provider = GeminiProvider(api_key="test-key", max_retries=0)
-    provider._client = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=empty_gen)))
+    setattr(
+        provider,
+        "_client",
+        SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=empty_gen))),
+    )
 
     with pytest.raises(ProviderMalformedOutputError):
         await provider.generate(ModelRequest(model_id="gemini-3.8-flash", user_prompt="Hi"))
@@ -100,7 +108,11 @@ async def test_gemini_provider_timeout_exhausted():
         raise TimeoutError("timed out")
 
     provider = GeminiProvider(api_key="test-key", max_retries=1, base_backoff_s=0.01)
-    provider._client = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=always_timeout)))
+    setattr(
+        provider,
+        "_client",
+        SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=always_timeout))),
+    )
 
     with pytest.raises(ProviderTimeoutError):
         await provider.generate(ModelRequest(model_id="gemini-3.8-flash", user_prompt="Hi"))

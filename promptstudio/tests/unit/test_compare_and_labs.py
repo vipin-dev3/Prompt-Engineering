@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-
 from promptstudio.core.compare import compare_eval_runs, mcnemar_exact_p
 from promptstudio.core.config import Settings
 from promptstudio.core.labs import ChainStepSpec, run_prompt_chain, run_self_consistency_lab
@@ -82,7 +81,7 @@ def test_compare_flags_small_sample_and_counts_wins_regressions():
 def test_mcnemar_exact_p_conclusive_on_large_discordant_split():
     # 10 wins, 0 regressions -> 2 * (1 / 1024) = 0.001953
     p = mcnemar_exact_p(10, 0)
-    assert p < 0.01
+    assert p is not None and p < 0.01
 
     base = _fake_eval_run("r1", "v1", [False] * 12 + [True] * 10)
     cand = _fake_eval_run("r2", "v2", [True] * 12 + [True] * 10)

@@ -1,10 +1,8 @@
 """Unit tests for Phase 4: Structure checks, Assistant rewrite, Injection Lab, and YAML templates."""
 
-import json
 from pathlib import Path
 
 import pytest
-
 from promptstudio.core.assistant import critique_and_rewrite_prompt, run_structure_checks
 from promptstudio.core.config import Settings
 from promptstudio.core.injection import (

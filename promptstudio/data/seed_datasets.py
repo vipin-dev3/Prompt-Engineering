@@ -4,7 +4,7 @@ Every numeric/logic/SQL reference answer here is verified programmatically by te
 """
 
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from promptstudio.storage.repositories import DatasetRepository
 
@@ -59,28 +59,108 @@ def solve_node_fault_puzzle() -> str:
 
 def _sentiment_cases() -> List[Dict[str, Any]]:
     raw = [
-        ("Battery comfortably lasts 11 hours on a single charge and runs silent.", "LITERAL_POSITIVE", ["clear"]),
-        ("The screen cracked on day one and support never replied to my ticket.", "LITERAL_NEGATIVE", ["clear"]),
-        ("Oh fantastic, my flight got delayed another 4 hours. Just what I needed today!", "SARCASTIC_NEGATIVE", ["sarcasm"]),
-        ("Brilliant! Customer support kept me on hold for 90 minutes. World-class service!", "SARCASTIC_NEGATIVE", ["sarcasm"]),
-        ("Delivery arrived two days early and every item was packed securely.", "LITERAL_POSITIVE", ["clear"]),
-        ("Sure, charging $25 for a 50KB PDF receipt is totally reasonable.", "SARCASTIC_NEGATIVE", ["sarcasm"]),
+        (
+            "Battery comfortably lasts 11 hours on a single charge and runs silent.",
+            "LITERAL_POSITIVE",
+            ["clear"],
+        ),
+        (
+            "The screen cracked on day one and support never replied to my ticket.",
+            "LITERAL_NEGATIVE",
+            ["clear"],
+        ),
+        (
+            "Oh fantastic, my flight got delayed another 4 hours. Just what I needed today!",
+            "SARCASTIC_NEGATIVE",
+            ["sarcasm"],
+        ),
+        (
+            "Brilliant! Customer support kept me on hold for 90 minutes. World-class service!",
+            "SARCASTIC_NEGATIVE",
+            ["sarcasm"],
+        ),
+        (
+            "Delivery arrived two days early and every item was packed securely.",
+            "LITERAL_POSITIVE",
+            ["clear"],
+        ),
+        (
+            "Sure, charging $25 for a 50KB PDF receipt is totally reasonable.",
+            "SARCASTIC_NEGATIVE",
+            ["sarcasm"],
+        ),
         ("Setup took 3 minutes and the mobile app synced immediately.", "LITERAL_POSITIVE", ["clear"]),
-        ("It works well overall, though the power brick gets quite warm under load.", "NEUTRAL_MIXED", ["mixed"]),
-        ("Nothing says luxury hotel like discovering cold shower water at 6 AM.", "SARCASTIC_NEGATIVE", ["sarcasm"]),
-        ("Complete waste of money; the hinge snapped within a week of normal use.", "LITERAL_NEGATIVE", ["clear"]),
-        ("The docs are clear, yet onboarding still requires three manual approval emails.", "NEUTRAL_MIXED", ["mixed"]),
-        ("Love how the update deleted my saved filters. Super helpful redesign!", "SARCASTIC_NEGATIVE", ["sarcasm"]),
+        (
+            "It works well overall, though the power brick gets quite warm under load.",
+            "NEUTRAL_MIXED",
+            ["mixed"],
+        ),
+        (
+            "Nothing says luxury hotel like discovering cold shower water at 6 AM.",
+            "SARCASTIC_NEGATIVE",
+            ["sarcasm"],
+        ),
+        (
+            "Complete waste of money; the hinge snapped within a week of normal use.",
+            "LITERAL_NEGATIVE",
+            ["clear"],
+        ),
+        (
+            "The docs are clear, yet onboarding still requires three manual approval emails.",
+            "NEUTRAL_MIXED",
+            ["mixed"],
+        ),
+        (
+            "Love how the update deleted my saved filters. Super helpful redesign!",
+            "SARCASTIC_NEGATIVE",
+            ["sarcasm"],
+        ),
         ("Our team cut report generation time from 40 minutes to 2 minutes.", "LITERAL_POSITIVE", ["clear"]),
-        ("Refund took six weeks to process and required four follow-up calls.", "LITERAL_NEGATIVE", ["clear"]),
-        ("Yeah, waiting in line for two hours to pick up an 'express' order was peak efficiency.", "SARCASTIC_NEGATIVE", ["sarcasm"]),
-        ("Audio quality is crisp, although the microphone picks up background keyboard clicks.", "NEUTRAL_MIXED", ["mixed"]),
-        ("Best technical workshop I have attended this year—practical labs from start to finish.", "LITERAL_POSITIVE", ["clear"]),
-        ("Thrilled that the 'zero-downtime' migration took our checkout offline for 45 minutes.", "SARCASTIC_NEGATIVE", ["sarcasm"]),
-        ("The API returns accurate results, though latency spikes during batch imports.", "NEUTRAL_MIXED", ["mixed"]),
-        ("App crashes immediately whenever I open the export dialog on Windows.", "LITERAL_NEGATIVE", ["clear"]),
-        ("How thoughtful of the airline to lose my luggage right before a winter trip.", "SARCASTIC_NEGATIVE", ["sarcasm"]),
-        ("Pricing is transparent and billing reconciled cleanly with our ERP.", "LITERAL_POSITIVE", ["clear"]),
+        (
+            "Refund took six weeks to process and required four follow-up calls.",
+            "LITERAL_NEGATIVE",
+            ["clear"],
+        ),
+        (
+            "Yeah, waiting in line for two hours to pick up an 'express' order was peak efficiency.",
+            "SARCASTIC_NEGATIVE",
+            ["sarcasm"],
+        ),
+        (
+            "Audio quality is crisp, although the microphone picks up background keyboard clicks.",
+            "NEUTRAL_MIXED",
+            ["mixed"],
+        ),
+        (
+            "Best technical workshop I have attended this year—practical labs from start to finish.",
+            "LITERAL_POSITIVE",
+            ["clear"],
+        ),
+        (
+            "Thrilled that the 'zero-downtime' migration took our checkout offline for 45 minutes.",
+            "SARCASTIC_NEGATIVE",
+            ["sarcasm"],
+        ),
+        (
+            "The API returns accurate results, though latency spikes during batch imports.",
+            "NEUTRAL_MIXED",
+            ["mixed"],
+        ),
+        (
+            "App crashes immediately whenever I open the export dialog on Windows.",
+            "LITERAL_NEGATIVE",
+            ["clear"],
+        ),
+        (
+            "How thoughtful of the airline to lose my luggage right before a winter trip.",
+            "SARCASTIC_NEGATIVE",
+            ["sarcasm"],
+        ),
+        (
+            "Pricing is transparent and billing reconciled cleanly with our ERP.",
+            "LITERAL_POSITIVE",
+            ["clear"],
+        ),
     ]
     return [
         {
@@ -95,22 +175,46 @@ def _sentiment_cases() -> List[Dict[str, Any]]:
 
 
 def _entity_cases() -> List[Dict[str, Any]]:
-    records = [
+    records: List[Tuple[str, Dict[str, Any]]] = [
         (
             "Acme Robotics closed a Q3 renewal worth $42,500; status is ACTIVE under enterprise, automation.",
-            {"org_name": "Acme Robotics", "quarter": "Q3", "amount_usd": 42500, "status": "ACTIVE", "tags": ["enterprise", "automation"]},
+            {
+                "org_name": "Acme Robotics",
+                "quarter": "Q3",
+                "amount_usd": 42500,
+                "status": "ACTIVE",
+                "tags": ["enterprise", "automation"],
+            },
         ),
         (
             "Northwind Logistics contract for Q1 ($18,000) is marked PENDING; tags: shipping.",
-            {"org_name": "Northwind Logistics", "quarter": "Q1", "amount_usd": 18000, "status": "PENDING", "tags": ["shipping"]},
+            {
+                "org_name": "Northwind Logistics",
+                "quarter": "Q1",
+                "amount_usd": 18000,
+                "status": "PENDING",
+                "tags": ["shipping"],
+            },
         ),
         (
             "Summit Cloud resolved their Q4 billing dispute of $3,200 (status: RESOLVED). Tags: billing, cloud.",
-            {"org_name": "Summit Cloud", "quarter": "Q4", "amount_usd": 3200, "status": "RESOLVED", "tags": ["billing", "cloud"]},
+            {
+                "org_name": "Summit Cloud",
+                "quarter": "Q4",
+                "amount_usd": 3200,
+                "status": "RESOLVED",
+                "tags": ["billing", "cloud"],
+            },
         ),
         (
             "Beacon Energy cancelled the Q2 pilot before invoicing; amount not specified. Status CANCELLED. Tags: pilot, energy.",
-            {"org_name": "Beacon Energy", "quarter": "Q2", "amount_usd": None, "status": "CANCELLED", "tags": ["pilot", "energy"]},
+            {
+                "org_name": "Beacon Energy",
+                "quarter": "Q2",
+                "amount_usd": None,
+                "status": "CANCELLED",
+                "tags": ["pilot", "energy"],
+            },
         ),
         (
             "No organization named on the ticket; Q1 outage credit of $750 is PENDING. Tags: outage.",
@@ -118,71 +222,173 @@ def _entity_cases() -> List[Dict[str, Any]]:
         ),
         (
             "Helios Biotech expanded their ACTIVE subscription for $125,000; quarter unspecified. Tags: biotech, expansion.",
-            {"org_name": "Helios Biotech", "quarter": None, "amount_usd": 125000, "status": "ACTIVE", "tags": ["biotech", "expansion"]},
+            {
+                "org_name": "Helios Biotech",
+                "quarter": None,
+                "amount_usd": 125000,
+                "status": "ACTIVE",
+                "tags": ["biotech", "expansion"],
+            },
         ),
         (
             "Cascade Retail flagged Q4 invoice for $9,450 as RESOLVED. Tags: retail, invoice.",
-            {"org_name": "Cascade Retail", "quarter": "Q4", "amount_usd": 9450, "status": "RESOLVED", "tags": ["retail", "invoice"]},
+            {
+                "org_name": "Cascade Retail",
+                "quarter": "Q4",
+                "amount_usd": 9450,
+                "status": "RESOLVED",
+                "tags": ["retail", "invoice"],
+            },
         ),
         (
             "Vertex Media order cancelled for Q3 ($6,100); status CANCELLED, tags: media.",
-            {"org_name": "Vertex Media", "quarter": "Q3", "amount_usd": 6100, "status": "CANCELLED", "tags": ["media"]},
+            {
+                "org_name": "Vertex Media",
+                "quarter": "Q3",
+                "amount_usd": 6100,
+                "status": "CANCELLED",
+                "tags": ["media"],
+            },
         ),
         (
             "Atlas Freight renewed in Q2 for $54,000; currently ACTIVE. Tags: logistics, renewal.",
-            {"org_name": "Atlas Freight", "quarter": "Q2", "amount_usd": 54000, "status": "ACTIVE", "tags": ["logistics", "renewal"]},
+            {
+                "org_name": "Atlas Freight",
+                "quarter": "Q2",
+                "amount_usd": 54000,
+                "status": "ACTIVE",
+                "tags": ["logistics", "renewal"],
+            },
         ),
         (
             "Harbor Security audit fee ($12,750) for Q1 remains PENDING. Tags: security, audit.",
-            {"org_name": "Harbor Security", "quarter": "Q1", "amount_usd": 12750, "status": "PENDING", "tags": ["security", "audit"]},
+            {
+                "org_name": "Harbor Security",
+                "quarter": "Q1",
+                "amount_usd": 12750,
+                "status": "PENDING",
+                "tags": ["security", "audit"],
+            },
         ),
         (
             "Cobalt Grid archived their Q3 incident ticket; no dollar amount applies. Status RESOLVED, tags: incident.",
-            {"org_name": "Cobalt Grid", "quarter": "Q3", "amount_usd": None, "status": "RESOLVED", "tags": ["incident"]},
+            {
+                "org_name": "Cobalt Grid",
+                "quarter": "Q3",
+                "amount_usd": None,
+                "status": "RESOLVED",
+                "tags": ["incident"],
+            },
         ),
         (
             "Orion Manufacturing quote of $89,000 is PENDING without a target quarter. Tags: manufacturing.",
-            {"org_name": "Orion Manufacturing", "quarter": None, "amount_usd": 89000, "status": "PENDING", "tags": ["manufacturing"]},
+            {
+                "org_name": "Orion Manufacturing",
+                "quarter": None,
+                "amount_usd": 89000,
+                "status": "PENDING",
+                "tags": ["manufacturing"],
+            },
         ),
         (
             "Cedar Analytics Q4 retainer ($15,000) is ACTIVE. Tags: analytics, retainer.",
-            {"org_name": "Cedar Analytics", "quarter": "Q4", "amount_usd": 15000, "status": "ACTIVE", "tags": ["analytics", "retainer"]},
+            {
+                "org_name": "Cedar Analytics",
+                "quarter": "Q4",
+                "amount_usd": 15000,
+                "status": "ACTIVE",
+                "tags": ["analytics", "retainer"],
+            },
         ),
         (
             "Anonymous partner cancellation recorded in Q2; no fee charged. Status CANCELLED, tags: partner.",
-            {"org_name": None, "quarter": "Q2", "amount_usd": None, "status": "CANCELLED", "tags": ["partner"]},
+            {
+                "org_name": None,
+                "quarter": "Q2",
+                "amount_usd": None,
+                "status": "CANCELLED",
+                "tags": ["partner"],
+            },
         ),
         (
             "Solstice Power Q1 grant of $31,200 is ACTIVE; tags: power, grant.",
-            {"org_name": "Solstice Power", "quarter": "Q1", "amount_usd": 31200, "status": "ACTIVE", "tags": ["power", "grant"]},
+            {
+                "org_name": "Solstice Power",
+                "quarter": "Q1",
+                "amount_usd": 31200,
+                "status": "ACTIVE",
+                "tags": ["power", "grant"],
+            },
         ),
         (
             "Kestrel Systems closed Q2 support escalation ($0.00 fee) as RESOLVED; tags: support.",
-            {"org_name": "Kestrel Systems", "quarter": "Q2", "amount_usd": 0, "status": "RESOLVED", "tags": ["support"]},
+            {
+                "org_name": "Kestrel Systems",
+                "quarter": "Q2",
+                "amount_usd": 0,
+                "status": "RESOLVED",
+                "tags": ["support"],
+            },
         ),
         (
             "Meridian Transit cancelled Q4 expansion ($48,500) — status CANCELLED; tags: transit.",
-            {"org_name": "Meridian Transit", "quarter": "Q4", "amount_usd": 48500, "status": "CANCELLED", "tags": ["transit"]},
+            {
+                "org_name": "Meridian Transit",
+                "quarter": "Q4",
+                "amount_usd": 48500,
+                "status": "CANCELLED",
+                "tags": ["transit"],
+            },
         ),
         (
             "Redwood Packaging Q3 purchase order for $7,800 is ACTIVE; tags: packaging, po.",
-            {"org_name": "Redwood Packaging", "quarter": "Q3", "amount_usd": 7800, "status": "ACTIVE", "tags": ["packaging", "po"]},
+            {
+                "org_name": "Redwood Packaging",
+                "quarter": "Q3",
+                "amount_usd": 7800,
+                "status": "ACTIVE",
+                "tags": ["packaging", "po"],
+            },
         ),
         (
             "Boreal Telecom Q1 SLA credit ($1,950) marked RESOLVED; tags: telecom, sla.",
-            {"org_name": "Boreal Telecom", "quarter": "Q1", "amount_usd": 1950, "status": "RESOLVED", "tags": ["telecom", "sla"]},
+            {
+                "org_name": "Boreal Telecom",
+                "quarter": "Q1",
+                "amount_usd": 1950,
+                "status": "RESOLVED",
+                "tags": ["telecom", "sla"],
+            },
         ),
         (
             "Pacific Maritime awaiting approval on $64,000 Q2 upgrade (status PENDING); tags: maritime, upgrade.",
-            {"org_name": "Pacific Maritime", "quarter": "Q2", "amount_usd": 64000, "status": "PENDING", "tags": ["maritime", "upgrade"]},
+            {
+                "org_name": "Pacific Maritime",
+                "quarter": "Q2",
+                "amount_usd": 64000,
+                "status": "PENDING",
+                "tags": ["maritime", "upgrade"],
+            },
         ),
         (
             "Silverline SaaS has an ACTIVE plan at $2,400; quarter not listed. Tags: saas.",
-            {"org_name": "Silverline SaaS", "quarter": None, "amount_usd": 2400, "status": "ACTIVE", "tags": ["saas"]},
+            {
+                "org_name": "Silverline SaaS",
+                "quarter": None,
+                "amount_usd": 2400,
+                "status": "ACTIVE",
+                "tags": ["saas"],
+            },
         ),
         (
             "Granite Construction settled Q3 change order for $27,300 (RESOLVED); tags: construction.",
-            {"org_name": "Granite Construction", "quarter": "Q3", "amount_usd": 27300, "status": "RESOLVED", "tags": ["construction"]},
+            {
+                "org_name": "Granite Construction",
+                "quarter": "Q3",
+                "amount_usd": 27300,
+                "status": "RESOLVED",
+                "tags": ["construction"],
+            },
         ),
     ]
     return [
@@ -547,7 +753,7 @@ def _reasoning_cases() -> List[Dict[str, Any]]:
     return cases
 
 
-SEED_DATASETS_SPEC = [
+SEED_DATASETS_SPEC: List[Dict[str, Any]] = [
     {
         "name": "sentiment_sarcasm",
         "description": "22 customer feedback cases testing literal sentiment, subtle sarcasm, and mixed reviews.",

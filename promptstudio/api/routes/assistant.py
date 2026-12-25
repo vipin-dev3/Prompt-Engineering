@@ -57,6 +57,8 @@ async def rewrite_prompt(
     except ProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Model critique output could not be parsed: {exc}") from exc
+        raise HTTPException(
+            status_code=502, detail=f"Model critique output could not be parsed: {exc}"
+        ) from exc
 
     return {"rewrite": result}

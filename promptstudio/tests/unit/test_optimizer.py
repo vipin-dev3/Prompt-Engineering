@@ -1,8 +1,8 @@
 """Unit tests for the 7-step Prompt Optimizer and 20 messy sample prompts."""
 
 import json
-import pytest
 
+import pytest
 from promptstudio.api.routes.optimizer import load_sample_prompts
 from promptstudio.cli.main import main as cli_main
 from promptstudio.core.config import Settings
@@ -273,7 +273,9 @@ async def test_optimizer_conflict_question_and_longer_rewrite_note_and_prove_it(
                         "followed by concise bullet points covering metrics, risks, and next steps."
                     ),
                     "clarifying_question": "Do you prefer strictly 1 sentence overall or a 1-sentence headline plus detail bullets?",
-                    "assumptions": ["Assumed 1-sentence headline plus short detail bullets resolves the length contradiction."],
+                    "assumptions": [
+                        "Assumed 1-sentence headline plus short detail bullets resolves the length contradiction."
+                    ],
                     "longer_reason": "Expanded slightly to separate headline length from detailed breakdown and target audience.",
                     "structure_rationale": "Clarified contradictory length requests.",
                 }

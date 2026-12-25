@@ -73,7 +73,7 @@ class ModelProvider(ABC):
         """Execute a non-streaming completion."""
 
     @abstractmethod
-    async def stream(self, request: ModelRequest) -> AsyncIterator[StreamChunk]:
+    def stream(self, request: ModelRequest) -> AsyncIterator[StreamChunk]:
         """Yield incremental chunks and a final chunk containing ModelResponse."""
 
     @abstractmethod

@@ -131,7 +131,9 @@ class GeminiProvider(ModelProvider):
         max_backoff_s: float = 8.0,
     ) -> None:
         if not api_key or not api_key.strip():
-            raise ProviderConfigError("GEMINI_API_KEY is not configured. Add it to .env to run real Gemini calls.")
+            raise ProviderConfigError(
+                "GEMINI_API_KEY is not configured. Add it to .env to run real Gemini calls."
+            )
         self._client = genai.Client(api_key=api_key.strip())
         self._max_retries = max_retries
         self._base_backoff_s = base_backoff_s
@@ -149,8 +151,9 @@ class GeminiProvider(ModelProvider):
             kwargs["response_mime_type"] = "application/json"
             kwargs["response_json_schema"] = request.response_schema
         if request.thinking_level:
+            level = types.ThinkingLevel(request.thinking_level.upper())
             kwargs["thinking_config"] = types.ThinkingConfig(
-                thinking_level=request.thinking_level,
+                thinking_level=level,
                 include_thoughts=True,
             )
         return types.GenerateContentConfig(**kwargs)
@@ -194,7 +197,9 @@ class GeminiProvider(ModelProvider):
                 retryable, kind = _is_retryable_exception(exc)
                 if not retryable or attempt >= self._max_retries:
                     if kind == "timeout":
-                        raise ProviderTimeoutError(f"Gemini request timed out after {request.timeout_s}s.") from exc
+                        raise ProviderTimeoutError(
+                            f"Gemini request timed out after {request.timeout_s}s."
+                        ) from exc
                     if kind == "rate_limit":
                         raise RateLimitError(f"Gemini rate limit exceeded: {exc}") from exc
                     raise ProviderError(f"Gemini request failed: {exc}") from exc
@@ -275,7 +280,9 @@ class GeminiProvider(ModelProvider):
                 # Only retry before chunks have been emitted to the client
                 if emitted_any or not retryable or attempt >= self._max_retries:
                     if kind == "timeout":
-                        raise ProviderTimeoutError(f"Gemini stream timed out after {request.timeout_s}s.") from exc
+                        raise ProviderTimeoutError(
+                            f"Gemini stream timed out after {request.timeout_s}s."
+                        ) from exc
                     if kind == "rate_limit":
                         raise RateLimitError(f"Gemini rate limit exceeded: {exc}") from exc
                     raise ProviderError(f"Gemini stream failed: {exc}") from exc

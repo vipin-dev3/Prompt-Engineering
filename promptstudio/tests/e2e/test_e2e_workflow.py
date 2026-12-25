@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
-
 from promptstudio.api.main import create_app
 from promptstudio.core.config import Settings
 
@@ -79,7 +78,10 @@ def test_write_run_evaluate_compare_e2e(tmp_path: Path):
             page.click("#btn-save-version")
             page.wait_for_selector("#prompt-versions-list >> text=v1")
 
-            page.fill("#txt-system-prompt", "Classify strictly into LITERAL_POSITIVE, LITERAL_NEGATIVE, or SARCASTIC_NEGATIVE.")
+            page.fill(
+                "#txt-system-prompt",
+                "Classify strictly into LITERAL_POSITIVE, LITERAL_NEGATIVE, or SARCASTIC_NEGATIVE.",
+            )
             page.fill("#inp-save-version-notes", "strict labels")
             page.click("#btn-save-version")
             page.wait_for_selector("#prompt-versions-list >> text=v2")
@@ -106,9 +108,13 @@ def test_write_run_evaluate_compare_e2e(tmp_path: Path):
             # 3. EVALUATE: Switch to Evaluations tab, run v1 against sentiment_sarcasm
             page.click("button[data-nav='evals']")
             page.wait_for_selector("#eval-sel-prompt option:has-text('e2e-sentiment — v1')", state="attached")
-            v1_val = page.locator("#eval-sel-prompt option:has-text('e2e-sentiment — v1')").get_attribute("value")
+            v1_val = page.locator("#eval-sel-prompt option:has-text('e2e-sentiment — v1')").get_attribute(
+                "value"
+            )
             page.select_option("#eval-sel-prompt", v1_val)
-            ds_val = page.locator("#eval-sel-dataset option:has-text('sentiment_sarcasm')").get_attribute("value")
+            ds_val = page.locator("#eval-sel-dataset option:has-text('sentiment_sarcasm')").get_attribute(
+                "value"
+            )
             page.select_option("#eval-sel-dataset", ds_val)
             page.click("#btn-run-eval")
             page.wait_for_selector("#eval-run-detail >> text=Case #22")
@@ -116,9 +122,15 @@ def test_write_run_evaluate_compare_e2e(tmp_path: Path):
             # 4. COMPARE: Switch to Compare tab, compare v1 vs v2 on sentiment_sarcasm
             page.click("button[data-nav='compare']")
             page.wait_for_selector("#cmp-sel-version-a option:has-text('e2e-sentiment v1')", state="attached")
-            cmp_a = page.locator("#cmp-sel-version-a option:has-text('e2e-sentiment v1')").get_attribute("value")
-            cmp_b = page.locator("#cmp-sel-version-b option:has-text('e2e-sentiment v2')").get_attribute("value")
-            cmp_ds = page.locator("#cmp-sel-dataset option:has-text('sentiment_sarcasm')").get_attribute("value")
+            cmp_a = page.locator("#cmp-sel-version-a option:has-text('e2e-sentiment v1')").get_attribute(
+                "value"
+            )
+            cmp_b = page.locator("#cmp-sel-version-b option:has-text('e2e-sentiment v2')").get_attribute(
+                "value"
+            )
+            cmp_ds = page.locator("#cmp-sel-dataset option:has-text('sentiment_sarcasm')").get_attribute(
+                "value"
+            )
             page.select_option("#cmp-sel-dataset", cmp_ds)
             page.select_option("#cmp-sel-version-a", cmp_a)
             page.select_option("#cmp-sel-version-b", cmp_b)
@@ -136,7 +148,17 @@ def test_write_run_evaluate_compare_e2e(tmp_path: Path):
 
             # Mobile viewport check (375px drawer navigation + zero horizontal overflow across views)
             page.set_viewport_size({"width": 375, "height": 812})
-            for nav_name in ("optimizer", "playground", "datasets", "evals", "compare", "labs", "assistant", "injection", "templates"):
+            for nav_name in (
+                "optimizer",
+                "playground",
+                "datasets",
+                "evals",
+                "compare",
+                "labs",
+                "assistant",
+                "injection",
+                "templates",
+            ):
                 page.click("#btn-mobile-drawer")
                 page.wait_for_selector("#app-sidebar.is-drawer-open")
                 page.click(f"button[data-nav='{nav_name}']")

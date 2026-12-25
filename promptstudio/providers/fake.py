@@ -37,7 +37,9 @@ def _fake_optimizer_json(request: ModelRequest) -> Optional[str]:
             re.I,
         )
         vague_hits = re.findall(r"\b(?:etc\.?|nicely|weird fluff|whatever|or not)\b", orig, re.I)
-        already_clear = (not filler_hits) and (not vague_hits) and len(orig.split()) <= 30 and "<" in orig and ">" in orig
+        already_clear = (
+            (not filler_hits) and (not vague_hits) and len(orig.split()) <= 30 and "<" in orig and ">" in orig
+        )
         return json.dumps(
             {
                 "analysis": {
@@ -46,7 +48,9 @@ def _fake_optimizer_json(request: ModelRequest) -> Optional[str]:
                     "repetition": [],
                     "vague_wording": list(dict.fromkeys(vague_hits)),
                     "contradictions": [],
-                    "missing_information": ["Output criteria unspecified"] if len(orig.split()) < 16 and not already_clear else [],
+                    "missing_information": ["Output criteria unspecified"]
+                    if len(orig.split()) < 16 and not already_clear
+                    else [],
                 },
                 "intent": {
                     "language": "English",
@@ -96,7 +100,9 @@ def _fake_optimizer_json(request: ModelRequest) -> Optional[str]:
                 "unchanged": False,
                 "rewritten_prompt": cleaned or orig,
                 "clarifying_question": None,
-                "assumptions": ["Preserved all variables, numbers, names, URLs, and code blocks verbatim (FakeProvider)."],
+                "assumptions": [
+                    "Preserved all variables, numbers, names, URLs, and code blocks verbatim (FakeProvider)."
+                ],
                 "longer_reason": None,
                 "structure_rationale": "Removed conversational filler while keeping instructions and constraints intact.",
             }

@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-
 from promptstudio.api.main import create_app
 from promptstudio.core.config import Settings
 
@@ -87,9 +86,7 @@ def test_eval_run_and_cost_confirmation_api(tmp_path: Path):
             "/api/datasets",
             json={
                 "name": "tiny-eval",
-                "cases": [
-                    {"input_vars": {"x": "1"}, "expected": "NOPE", "grader_type": "exact_match"}
-                ],
+                "cases": [{"input_vars": {"x": "1"}, "expected": "NOPE", "grader_type": "exact_match"}],
             },
         ).json()["dataset"]
 

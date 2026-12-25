@@ -40,9 +40,7 @@ async def list_datasets(repo: DatasetRepository = Depends(_get_repo)) -> dict:
 @router.post("/seed")
 async def seed_datasets(settings: Settings = Depends(get_settings)) -> dict:
     seeded = ensure_seed_datasets(settings.resolved_db_path)
-    return {
-        "seeded": [{"id": d["id"], "name": d["name"], "case_count": len(d["cases"])} for d in seeded]
-    }
+    return {"seeded": [{"id": d["id"], "name": d["name"], "case_count": len(d["cases"])} for d in seeded]}
 
 
 @router.post("")

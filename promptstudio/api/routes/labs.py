@@ -101,7 +101,9 @@ async def few_shot_lab(
 
     exemplars = req.exemplars
     if exemplars is None:
-        raw_ex = DEFAULT_EXEMPLARS_BY_CATEGORY.get(ds["category"], DEFAULT_EXEMPLARS_BY_CATEGORY["classification"])
+        raw_ex = DEFAULT_EXEMPLARS_BY_CATEGORY.get(
+            ds["category"], DEFAULT_EXEMPLARS_BY_CATEGORY["classification"]
+        )
         exemplars = [ExemplarItem(**e) for e in raw_ex]
 
     return await run_few_shot_lab(

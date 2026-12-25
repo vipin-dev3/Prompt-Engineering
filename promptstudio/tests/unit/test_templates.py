@@ -1,7 +1,6 @@
 """Unit tests for single-pass template rendering and delimiter escaping."""
 
 import pytest
-
 from promptstudio.core.templates import (
     escape_delimiter_content,
     extract_variables,

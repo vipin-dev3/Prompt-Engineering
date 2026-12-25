@@ -3,7 +3,7 @@
 import json
 import math
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 import jsonschema
 from pydantic import BaseModel, Field
@@ -71,7 +71,11 @@ def _extract_number(raw: str) -> float:
             return float(parsed)
         if isinstance(parsed, dict):
             for key in ("answer", "final_answer", "value", "result"):
-                if key in parsed and isinstance(parsed[key], (int, float)) and not isinstance(parsed[key], bool):
+                if (
+                    key in parsed
+                    and isinstance(parsed[key], (int, float))
+                    and not isinstance(parsed[key], bool)
+                ):
                     return float(parsed[key])
                 if key in parsed and isinstance(parsed[key], str):
                     text = parsed[key]
@@ -177,7 +181,9 @@ def grade_normalized_label(
                     break
     except Exception:
         # Handle "Label: SARCASTIC_NEGATIVE"
-        m = re.search(r"(?:label|category|classification|answer)\s*[:=]\s*([A-Za-z0-9_\- ]+)", candidate_raw, re.I)
+        m = re.search(
+            r"(?:label|category|classification|answer)\s*[:=]\s*([A-Za-z0-9_\- ]+)", candidate_raw, re.I
+        )
         if m:
             candidate_raw = m.group(1)
 
@@ -342,7 +348,10 @@ def grade_sql_result(
     if order_sensitive:
         ok = act_rows == exp_rows
     else:
-        sort_key = lambda row: tuple("" if v is None else f"{type(v).__name__}:{v}" for v in row)
+
+        def sort_key(row: tuple[Any, ...]) -> tuple[str, ...]:
+            return tuple("" if v is None else f"{type(v).__name__}:{v}" for v in row)
+
         ok = sorted(act_rows, key=sort_key) == sorted(exp_rows, key=sort_key)
 
     return GradeResult(

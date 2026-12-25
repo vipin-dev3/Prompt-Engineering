@@ -102,7 +102,9 @@ def run_structure_checks(system_prompt: str, user_prompt: str) -> Dict[str, Any]
         re.DOTALL,
     )
     delimited_text = "\n".join(b[1] or b[2] for b in delimited_blocks)
-    unwrapped_vars = [v for v in vars_found if not re.search(rf"\{{\{{\s*{re.escape(v)}\s*\}}\}}", delimited_text)]
+    unwrapped_vars = [
+        v for v in vars_found if not re.search(rf"\{{\{{\s*{re.escape(v)}\s*\}}\}}", delimited_text)
+    ]
     has_delimiters = bool(delimited_blocks)
     if unwrapped_vars:
         findings.append(
@@ -125,7 +127,11 @@ def run_structure_checks(system_prompt: str, user_prompt: str) -> Dict[str, Any]
                 detail=(
                     "All template variables are enclosed inside boundary delimiters."
                     if (has_delimiters and vars_found)
-                    else ("Boundary delimiters detected." if has_delimiters else "No template variables detected.")
+                    else (
+                        "Boundary delimiters detected."
+                        if has_delimiters
+                        else "No template variables detected."
+                    )
                 ),
             )
         )
@@ -219,7 +225,12 @@ async def critique_and_rewrite_prompt(
     if mv.get("verdict_summary"):
         changes.append({"change": "Meaning verification", "rationale": mv["verdict_summary"]})
     if not changes:
-        changes.append({"change": "Token & intent check", "rationale": opt.get("explanation_note", "No changes required.")})
+        changes.append(
+            {
+                "change": "Token & intent check",
+                "rationale": opt.get("explanation_note", "No changes required."),
+            }
+        )
 
     rewritten_sys = system_prompt
     rewritten_user = opt["rewritten_prompt"]

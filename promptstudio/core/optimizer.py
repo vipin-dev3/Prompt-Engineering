@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from promptstudio.core.config import compute_cost_usd
 from promptstudio.core.graders import _extract_json_value
 from promptstudio.core.templates import extract_variables, render_single_pass
-from promptstudio.providers.base import ModelProvider, ModelRequest, ModelResponse, UsageStats
+from promptstudio.providers.base import ModelProvider, ModelRequest, ModelResponse
 
 _URL_RE = re.compile(r"https?://[^\s<>\"'`\)\]]+")
 _CODE_BLOCK_RE = re.compile(r"```[a-zA-Z0-9_\-]*\n(.*?)```", re.DOTALL)
@@ -29,11 +29,55 @@ _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 # Multi-word capitalized names / proper identifiers (trimmed of leading sentence-starter verbs/determiners)
 _PROPER_NAME_RE = re.compile(r"\b([A-Z][a-z]{1,25}(?:\s+[A-Z][a-z]{1,25})+)\b")
 _SENTENCE_STARTER_WORDS = {
-    "a", "an", "always", "analyze", "ask", "basically", "check", "classify", "compare",
-    "contact", "convert", "do", "ensure", "explain", "extract", "for", "from", "hello",
-    "hey", "hi", "if", "keep", "kindly", "let", "list", "make", "my", "never", "only",
-    "our", "please", "read", "reply", "respond", "review", "send", "summarize", "tell",
-    "thank", "that", "the", "this", "use", "using", "when", "with", "write", "you", "your",
+    "a",
+    "an",
+    "always",
+    "analyze",
+    "ask",
+    "basically",
+    "check",
+    "classify",
+    "compare",
+    "contact",
+    "convert",
+    "do",
+    "ensure",
+    "explain",
+    "extract",
+    "for",
+    "from",
+    "hello",
+    "hey",
+    "hi",
+    "if",
+    "keep",
+    "kindly",
+    "let",
+    "list",
+    "make",
+    "my",
+    "never",
+    "only",
+    "our",
+    "please",
+    "read",
+    "reply",
+    "respond",
+    "review",
+    "send",
+    "summarize",
+    "tell",
+    "thank",
+    "that",
+    "the",
+    "this",
+    "use",
+    "using",
+    "when",
+    "with",
+    "write",
+    "you",
+    "your",
 }
 _COMMON_PHRASE_STOPWORDS = {
     "Do Not",
@@ -147,7 +191,7 @@ def extract_deterministic_details(
         if pn and pn not in seen_names:
             seen_names.add(pn)
             names.append(pn)
-    for req in (required_details or []):
+    for req in required_details or []:
         r_clean = str(req).strip()
         if r_clean and r_clean not in seen_names:
             seen_names.add(r_clean)
@@ -184,22 +228,10 @@ def verify_deterministic_preservation(
         for n in extracted["numbers"]
         if n not in rewritten and _normalize_num_for_match(n) not in rewritten_norm_num
     ]
-    missing_names = [
-        nm
-        for nm in extracted["names"]
-        if nm.lower() not in rewritten_lower
-    ]
-    missing_code_blocks = [
-        cb for cb in extracted["code_blocks"] if cb not in rewritten
-    ]
+    missing_names = [nm for nm in extracted["names"] if nm.lower() not in rewritten_lower]
+    missing_code_blocks = [cb for cb in extracted["code_blocks"] if cb not in rewritten]
 
-    passed = not (
-        missing_vars
-        or missing_urls
-        or missing_numbers
-        or missing_names
-        or missing_code_blocks
-    )
+    passed = not (missing_vars or missing_urls or missing_numbers or missing_names or missing_code_blocks)
     return {
         "passed": passed,
         "checked": extracted,
@@ -222,7 +254,7 @@ def _parse_schema_response(resp: ModelResponse, schema_cls: type[BaseModel]) -> 
         return schema_cls.model_validate(parsed)
 
 
-def _accumulate_usage(responses: List[ModelResponse], model_id: str) -> Dict[str, Any]:
+def _accumulate_usage(responses: List[Tuple[str, ModelResponse]], model_id: str) -> Dict[str, Any]:
     total_in = 0
     total_out = 0
     total_think = 0
@@ -313,7 +345,9 @@ async def optimize_prompt(
     if goal.strip():
         extra_context += f"\nOptimization Goal: {goal.strip()}"
     if failure_examples:
-        extra_context += f"\nObserved Failure Examples:\n{json.dumps(failure_examples[:5], ensure_ascii=False, indent=2)}"
+        extra_context += (
+            f"\nObserved Failure Examples:\n{json.dumps(failure_examples[:5], ensure_ascii=False, indent=2)}"
+        )
 
     # --- Steps 1 & 2: Analyze + Extract Intent ---
     analyze_sys = (
@@ -453,7 +487,9 @@ async def optimize_prompt(
         return _parse_schema_response(resp, RewriteSchema)
 
     # --- Step 5: Verify Meaning (Separate Model Call + Deterministic Check) ---
-    async def _run_verify(candidate_text: str, attempt_num: int) -> Tuple[bool, VerifyMeaningSchema, Dict[str, Any]]:
+    async def _run_verify(
+        candidate_text: str, attempt_num: int
+    ) -> Tuple[bool, VerifyMeaningSchema, Dict[str, Any]]:
         det_check = verify_deterministic_preservation(
             original_prompt, candidate_text, required_details=required_details
         )
@@ -525,7 +561,10 @@ async def optimize_prompt(
     if unchanged:
         explanation_parts.append("Original prompt is already clear; returned unchanged.")
     elif token_delta is not None and token_delta > 0:
-        reason_text = longer_reason or "Added explicit disambiguation / resolved missing information required for reliable output."
+        reason_text = (
+            longer_reason
+            or "Added explicit disambiguation / resolved missing information required for reliable output."
+        )
         longer_reason = reason_text
         explanation_parts.append(f"Rewrite is longer (+{token_delta} tokens): {reason_text}")
     elif token_delta is not None and token_delta < 0:
@@ -533,7 +572,9 @@ async def optimize_prompt(
             f"Reduced input tokens by {abs(token_delta)} ({abs(token_change_pct or 0.0):.1f}% shorter) while preserving meaning."
         )
     if not verify_passed:
-        explanation_parts.append("Warning: verification detected remaining differences even after 1 retry; review details before using.")
+        explanation_parts.append(
+            "Warning: verification detected remaining differences even after 1 retry; review details before using."
+        )
 
     usage_report = _accumulate_usage(tracked_calls, model_id)
     diff_text = "" if unchanged else _build_line_diff(original_prompt, candidate)
@@ -551,7 +592,9 @@ async def optimize_prompt(
         "assumptions": rewrite_res.assumptions,
         "longer_reason": longer_reason,
         "structure_rationale": rewrite_res.structure_rationale,
-        "explanation_note": " ".join(explanation_parts) if explanation_parts else "Prompt rewritten for clarity and directness.",
+        "explanation_note": " ".join(explanation_parts)
+        if explanation_parts
+        else "Prompt rewritten for clarity and directness.",
         "verification": {
             "passed": verify_passed,
             "retried": retried,

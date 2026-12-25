@@ -87,7 +87,9 @@ def compute_cost_usd(
         return None
     cached = max(0, cached_tokens or 0)
     non_cached_input = max(0, input_tokens - cached)
-    cached_rate = pricing.cached_input_per_1m if pricing.cached_input_per_1m is not None else pricing.input_per_1m
+    cached_rate = (
+        pricing.cached_input_per_1m if pricing.cached_input_per_1m is not None else pricing.input_per_1m
+    )
     cost = (
         (non_cached_input / 1_000_000.0) * pricing.input_per_1m
         + (cached / 1_000_000.0) * cached_rate

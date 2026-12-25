@@ -3,8 +3,8 @@
 import argparse
 import asyncio
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from promptstudio.api.routes.optimizer import load_sample_prompts
@@ -40,8 +40,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     opt.add_argument("--provider", default="gemini", help="Provider name (gemini or fake).")
     opt.add_argument("--model", default=None, help="Override model ID.")
-    opt.add_argument("--conflict-answer", default="", help="Optional answer resolving a prompt contradiction.")
-    opt.add_argument("--run-both", action="store_true", help="Also run original and rewrite on the same model.")
+    opt.add_argument(
+        "--conflict-answer", default="", help="Optional answer resolving a prompt contradiction."
+    )
+    opt.add_argument(
+        "--run-both", action="store_true", help="Also run original and rewrite on the same model."
+    )
     opt.add_argument("--vars", default="{}", help="JSON dict of template variables for --run-both.")
     opt.add_argument("--output", choices=("text", "json"), default="text", help="Output format.")
 
@@ -53,7 +57,9 @@ def _build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--model", default=None, help="Override model ID.")
     ev.add_argument("--repeats", type=int, default=1, help="Number of repeats per case (default: 1).")
     ev.add_argument("--threshold", type=float, default=0.8, help="Minimum pass rate [0..1] for exit code 0.")
-    ev.add_argument("--yes", action="store_true", help="Proceed automatically if estimated cost exceeds limit.")
+    ev.add_argument(
+        "--yes", action="store_true", help="Proceed automatically if estimated cost exceeds limit."
+    )
     ev.add_argument("--output", choices=("text", "json"), default="text", help="Output format.")
     return parser
 
@@ -66,7 +72,9 @@ async def _run_eval_cli(args: argparse.Namespace, settings: Settings) -> int:
 
     version = prompt_repo.get_version_by_number(args.prompt, args.version)
     if version is None:
-        print(f"Error: Prompt '{args.prompt}' (version={args.version or 'latest'}) not found.", file=sys.stderr)
+        print(
+            f"Error: Prompt '{args.prompt}' (version={args.version or 'latest'}) not found.", file=sys.stderr
+        )
         return 2
 
     dataset = dataset_repo.get_dataset(args.dataset)
@@ -127,20 +135,18 @@ async def _run_eval_cli(args: argparse.Namespace, settings: Settings) -> int:
         print(json.dumps(run, indent=2))
     else:
         cost_str = (
-            f"${summary['total_cost_usd']:.6f}"
-            if summary.get("total_cost_usd") is not None
-            else "unknown"
+            f"${summary['total_cost_usd']:.6f}" if summary.get("total_cost_usd") is not None else "unknown"
         )
         lat_str = (
-            f"{summary['p50_latency_ms']} ms"
-            if summary.get("p50_latency_ms") is not None
-            else "unknown"
+            f"{summary['p50_latency_ms']} ms" if summary.get("p50_latency_ms") is not None else "unknown"
         )
         print(f"Eval Run   : {run['id']}")
         print(f"Prompt     : {cfg.prompt_name}")
         print(f"Dataset    : {dataset['name']} ({summary['total_cases']} cases x {args.repeats} repeats)")
         print(f"Provider   : {run['provider']} / {run['model_id']}")
-        print(f"Pass Rate  : {pass_rate * 100:.1f}% ({summary['passed_executions']}/{summary['total_executions']})")
+        print(
+            f"Pass Rate  : {pass_rate * 100:.1f}% ({summary['passed_executions']}/{summary['total_executions']})"
+        )
         print(f"Mean Score : {summary['mean_score']:.4f} (stddev {summary['score_stddev']:.4f})")
         print(f"p50 Latency: {lat_str}")
         print(f"Total Cost : {cost_str}")
@@ -191,7 +197,11 @@ async def _run_optimize_cli(args: argparse.Namespace, settings: Settings) -> int
                 }
             )
         if args.output == "json":
-            print(json.dumps({"model_id": model_id, "provider": provider.provider_name, "results": results}, indent=2))
+            print(
+                json.dumps(
+                    {"model_id": model_id, "provider": provider.provider_name, "results": results}, indent=2
+                )
+            )
         else:
             print(f"PromptStudio 20-Sample Benchmark ({provider.provider_name} / {model_id})")
             print("-" * 86)
@@ -202,7 +212,9 @@ async def _run_optimize_cli(args: argparse.Namespace, settings: Settings) -> int
                 pct = f"{tr['token_change_pct']:+.1f}%" if tr["token_change_pct"] is not None else "unknown"
                 status = "PASS" if item["verification_passed"] else "FAIL"
                 tag = "unchanged" if item["unchanged"] else pct
-                print(f"[{status}] {item['id']:<28} {orig_t} -> {new_t} tokens ({tag}) | opt_tok={item['optimizer_total_tokens']}")
+                print(
+                    f"[{status}] {item['id']:<28} {orig_t} -> {new_t} tokens ({tag}) | opt_tok={item['optimizer_total_tokens']}"
+                )
             print("-" * 86)
             print(f"Verified preserved: {len(results) - failed_count}/{len(results)}")
         return 0 if failed_count == 0 else 1
@@ -253,11 +265,17 @@ async def _run_optimize_cli(args: argparse.Namespace, settings: Settings) -> int
         tr = result["token_report"]
         usage = result["optimizer_usage"]
         pct_str = f"{tr['token_change_pct']:+.1f}%" if tr["token_change_pct"] is not None else "unknown"
-        opt_cost = f"${usage['estimated_cost_usd']:.6f}" if usage["estimated_cost_usd"] is not None else "unknown"
+        opt_cost = (
+            f"${usage['estimated_cost_usd']:.6f}" if usage["estimated_cost_usd"] is not None else "unknown"
+        )
         print(f"Optimizer Run : {run_id} ({result['provider']} / {result['model_id']})")
-        print(f"Input Tokens  : {tr['original_input_tokens']} -> {tr['rewritten_input_tokens']} ({pct_str}, via {tr['counted_by']})")
+        print(
+            f"Input Tokens  : {tr['original_input_tokens']} -> {tr['rewritten_input_tokens']} ({pct_str}, via {tr['counted_by']})"
+        )
         print(f"Optimizer Cost: {usage['total_tokens']} tokens | {usage['total_latency_ms']} ms | {opt_cost}")
-        print(f"Verification  : {'PASSED' if result['verification']['passed'] else 'FAILED'} (attempts={result['verification']['attempts']})")
+        print(
+            f"Verification  : {'PASSED' if result['verification']['passed'] else 'FAILED'} (attempts={result['verification']['attempts']})"
+        )
         if result["clarifying_question"]:
             print(f"Question      : {result['clarifying_question']}")
         if result["assumptions"]:

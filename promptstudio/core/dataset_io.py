@@ -5,7 +5,6 @@ import io
 import json
 from typing import Any, Dict, List
 
-
 VALID_GRADERS = {
     "exact_match",
     "normalized_label",
@@ -53,9 +52,7 @@ def parse_csv_cases(content: str) -> List[Dict[str, Any]]:
                 raise ValueError(f"Row {row_num} has invalid JSON in 'input_vars': {exc}") from exc
         else:
             reserved = {"expected", "grader_type", "grader_config", "tags"}
-            input_vars = {
-                k: v for k, v in row.items() if k is not None and k not in reserved
-            }
+            input_vars = {k: v for k, v in row.items() if k is not None and k not in reserved}
 
         raw_expected = row.get("expected", "")
         expected: Any = raw_expected

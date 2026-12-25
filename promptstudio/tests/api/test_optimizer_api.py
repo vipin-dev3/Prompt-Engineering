@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-
 from promptstudio.api.main import create_app
 from promptstudio.core.config import Settings
 
