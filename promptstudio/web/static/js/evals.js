@@ -3,7 +3,12 @@
  * handle cost-limit confirmations, and inspect every raw output & grader reason.
  */
 
-import { getEvalRun, listDatasets, listEvalRuns, listPrompts, getPrompt, runEvaluation } from "./api.js";
+import { getEvalRun, getPrompt, listDatasets, listEvalRuns, listPrompts, runEvaluation } from "./api.js?v=2";
+import { renderSkeletonRows } from "./ui.js?v=2";
+
+function formatDatasetLabel(run) {
+  return run.dataset_name || "Deleted custom dataset";
+}
 
 export function initEvals({ health, showBanner, getDraftPrompt }) {
   const selPromptSource = document.getElementById("eval-sel-prompt");
@@ -42,7 +47,6 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
   });
 
   async function refreshSelectors() {
-    // Load prompt versions
     selPromptSource.replaceChildren();
     const draftOpt = document.createElement("option");
     draftOpt.value = "__draft__";
@@ -61,10 +65,9 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
         }
       }
     } catch {
-      // Ignore if prompts empty
+      // Ignore
     }
 
-    // Load datasets
     selDataset.replaceChildren();
     try {
       const dData = await listDatasets();
@@ -81,8 +84,9 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
 
   async function executeEvalRequest(payload) {
     btnRunEval.disabled = true;
-    btnRunEval.textContent = "Running Eval...";
+    btnRunEval.textContent = "Running Eval…";
     confirmBox.classList.add("hidden");
+    renderSkeletonRows(detailEl, 6);
 
     try {
       const res = await runEvaluation(payload);
@@ -93,15 +97,19 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
           `Estimated worst-case cost $${est.estimated_max_cost_usd.toFixed(4)} (${est.total_calls} calls, ` +
           `${est.measured_input_tokens} input tokens) exceeds configured limit $${est.max_cost_limit_usd.toFixed(2)}. Proceed?`;
         confirmBox.classList.remove("hidden");
+        detailEl.replaceChildren();
         return;
       }
       pendingPayload = null;
       await refreshRuns();
-      if (res.run) {
-        renderRunDetail(res.run);
-      }
+      if (res.run) renderRunDetail(res.run);
     } catch (err) {
       showBanner(`Evaluation failed: ${err.message}`, "error");
+      detailEl.replaceChildren();
+      const errDiv = document.createElement("div");
+      errDiv.className = "ps-alert ps-alert-error";
+      errDiv.textContent = err.message;
+      detailEl.appendChild(errDiv);
     } finally {
       btnRunEval.disabled = false;
       btnRunEval.textContent = "Run Evaluation";
@@ -147,13 +155,15 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
   });
 
   async function refreshRuns() {
-    runsListEl.replaceChildren();
+    renderSkeletonRows(runsListEl, 3);
     try {
       const data = await listEvalRuns(25);
       const runs = data.runs || [];
+      runsListEl.replaceChildren();
+
       if (runs.length === 0) {
         const empty = document.createElement("p");
-        empty.className = "text-xs text-slate-500 py-3 text-center";
+        empty.className = "text-[13px] text-[var(--ps-text-muted)] py-4 text-center";
         empty.textContent = "No evaluation runs yet.";
         runsListEl.appendChild(empty);
         return;
@@ -161,24 +171,30 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
       runs.forEach((r) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "w-full text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5 text-xs hover:border-indigo-500 space-y-1";
+        btn.className = "w-full text-left rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] hover:border-[var(--ps-border-strong)] p-3 text-[13px] space-y-1 cursor-pointer transition";
         const s = r.summary || {};
         const passPct = s.overall_pass_rate != null ? `${(s.overall_pass_rate * 100).toFixed(1)}%` : "—";
         const fakeTag = s.is_fake ? " [FAKE]" : "";
 
         const top = document.createElement("div");
-        top.className = "flex items-center justify-between font-bold";
-        top.textContent = `${r.prompt_name} -> ${r.dataset_name || r.dataset_id}${fakeTag}`;
+        top.className = "flex items-center justify-between gap-2 font-semibold";
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "truncate";
+        titleSpan.textContent = `${r.prompt_name} → ${formatDatasetLabel(r)}${fakeTag}`;
+        const pctSpan = document.createElement("span");
+        pctSpan.className = s.overall_pass_rate >= 0.8 ? "ps-badge ps-badge-success" : "ps-badge";
+        pctSpan.textContent = passPct;
+        top.append(titleSpan, pctSpan);
 
         const sub = document.createElement("div");
-        sub.className = "font-mono text-[11px] text-slate-500";
+        sub.className = "ps-mono text-[12px] text-[var(--ps-text-muted)]";
         const cost = s.total_cost_usd != null ? `$${Number(s.total_cost_usd).toFixed(5)}` : "unknown";
-        sub.textContent = `Pass: ${passPct} · Model: ${r.model_id} · Repeats: ${r.repeats} · Cost: ${cost}`;
+        sub.textContent = `${r.model_id} · ${r.repeats}x · ${cost}`;
 
-        btn.appendChild(top);
-        btn.appendChild(sub);
+        btn.append(top, sub);
         btn.addEventListener("click", async () => {
           try {
+            renderSkeletonRows(detailEl, 5);
             const full = await getEvalRun(r.id);
             renderRunDetail(full.run);
           } catch (err) {
@@ -197,60 +213,55 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
     const s = run.summary || {};
 
     const header = document.createElement("div");
-    header.className = "border-b border-slate-200 dark:border-slate-800 pb-3 space-y-1";
+    header.className = "border-b border-[var(--ps-border)] pb-3 space-y-2";
 
     const title = document.createElement("h3");
-    title.className = "text-sm font-bold";
-    title.textContent = `${run.prompt_name} on ${run.dataset_name || run.dataset_id} (${run.provider}/${run.model_id})${s.is_fake ? " — FAKE PROVIDER" : ""}`;
+    title.className = "ps-panel-title";
+    title.textContent = `${run.prompt_name} on ${formatDatasetLabel(run)} (${run.provider}/${run.model_id})${s.is_fake ? " — FAKE PROVIDER" : ""}`;
     header.appendChild(title);
 
     const stats = document.createElement("div");
-    stats.className = "flex flex-wrap gap-3 font-mono text-xs text-slate-600 dark:text-slate-300";
+    stats.className = "flex flex-wrap gap-4 ps-mono text-[12px] text-[var(--ps-text-muted)]";
     const passPct = s.overall_pass_rate != null ? `${(s.overall_pass_rate * 100).toFixed(1)}%` : "unknown";
     const costStr = s.total_cost_usd != null ? `$${Number(s.total_cost_usd).toFixed(6)}` : "unknown";
     const p50Str = s.p50_latency_ms != null ? `${s.p50_latency_ms} ms` : "unknown";
-    stats.textContent = `Pass Rate: ${passPct} (${s.passed_executions}/${s.total_executions}) · Mean Score: ${s.mean_score} ± ${s.score_stddev} · p50 Latency: ${p50Str} · Total Cost: ${costStr}`;
+    stats.textContent = `Pass: ${passPct} (${s.passed_executions}/${s.total_executions}) · Mean: ${s.mean_score} ± ${s.score_stddev} · p50: ${p50Str} · Cost: ${costStr}`;
     header.appendChild(stats);
     detailEl.appendChild(header);
 
     const list = document.createElement("div");
-    list.className = "space-y-2 max-h-[30rem] overflow-y-auto pt-3";
+    list.className = "space-y-2.5 max-h-[30rem] overflow-y-auto pt-3 pr-1";
 
     (run.results || []).forEach((res) => {
       const card = document.createElement("div");
-      card.className = `rounded-lg border p-2.5 text-xs space-y-1 ${
-        res.passed
-          ? "border-emerald-300 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20"
-          : "border-rose-300 dark:border-rose-800/70 bg-rose-50/40 dark:bg-rose-950/20"
-      }`;
+      card.className = "rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] p-3 text-[13px] space-y-1.5";
+      card.style.borderLeftWidth = "3px";
+      card.style.borderLeftColor = res.passed ? "var(--ps-success)" : "var(--ps-error)";
 
       const rowTop = document.createElement("div");
-      rowTop.className = "flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]";
+      rowTop.className = "flex flex-wrap items-center justify-between gap-2 ps-mono text-[12px]";
       const statusSpan = document.createElement("span");
-      statusSpan.className = res.passed ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-bold text-rose-700 dark:text-rose-400";
+      statusSpan.className = res.passed ? "font-semibold text-[var(--ps-success)]" : "font-semibold text-[var(--ps-error)]";
       const caseNumLabel = res.case_index != null ? `#${res.case_index + 1}` : "#?";
       statusSpan.textContent = `Case ${caseNumLabel} (repeat ${res.repeat_index + 1}) · ${res.passed ? "PASS" : "FAIL"} (${res.score})`;
 
       const metaSpan = document.createElement("span");
-      metaSpan.className = "text-slate-500";
+      metaSpan.className = "text-[var(--ps-text-muted)]";
       const rLat = res.latency_ms != null ? `${res.latency_ms} ms` : "unknown";
       const rCost = res.cost_usd != null ? `$${Number(res.cost_usd).toFixed(6)}` : "unknown";
       metaSpan.textContent = `${res.grader_type || "—"} · ${rLat} · ${rCost}`;
 
-      rowTop.appendChild(statusSpan);
-      rowTop.appendChild(metaSpan);
-      card.appendChild(rowTop);
+      rowTop.append(statusSpan, metaSpan);
 
       const reason = document.createElement("p");
-      reason.className = "text-slate-700 dark:text-slate-300";
+      reason.className = "text-[var(--ps-text-muted)] text-[12px]";
       reason.textContent = `Reason: ${res.reason}`;
-      card.appendChild(reason);
 
       const rawOut = document.createElement("pre");
-      rawOut.className = "font-mono text-[11px] whitespace-pre-wrap bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded p-2 max-h-28 overflow-y-auto";
+      rawOut.className = "ps-code-box max-h-28 text-[12px]";
       rawOut.textContent = `Output: ${res.raw_output}`;
-      card.appendChild(rawOut);
 
+      card.append(rowTop, reason, rawOut);
       list.appendChild(card);
     });
 

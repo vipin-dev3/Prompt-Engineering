@@ -2,7 +2,7 @@
  * Templates view: YAML catalog with single-pass escaped variable rendering.
  */
 
-import { listTemplates, renderTemplate } from "./api.js";
+import { listTemplates, renderTemplate } from "./api.js?v=2";
 
 export function initTemplatesView({ showBanner, applyToPlayground, switchToPlayground }) {
   const listEl = document.getElementById("tpl-catalog-list");
@@ -14,7 +14,6 @@ export function initTemplatesView({ showBanner, applyToPlayground, switchToPlayg
 
   let templates = [];
   let activeTpl = null;
-  let currentRendered = null;
   const varState = {};
 
   async function refresh() {
@@ -37,26 +36,26 @@ export function initTemplatesView({ showBanner, applyToPlayground, switchToPlayg
       const btn = document.createElement("button");
       btn.type = "button";
       const isSelected = activeTpl && activeTpl.id === t.id;
-      btn.className = `w-full text-left rounded-lg border p-3 text-xs space-y-1 transition ${
-        isSelected
-          ? "border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40"
-          : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 hover:border-slate-400"
-      }`;
+      btn.className = "ps-panel w-full text-left p-3.5 text-[13px] space-y-1.5 cursor-pointer transition";
+      if (isSelected) {
+        btn.style.borderColor = "var(--ps-accent)";
+        btn.style.backgroundColor = "var(--ps-accent-subtle)";
+      }
 
       const top = document.createElement("div");
-      top.className = "flex items-center justify-between font-bold";
-      top.textContent = t.title;
+      top.className = "flex items-center justify-between gap-2 font-semibold";
+      const titleSpan = document.createElement("span");
+      titleSpan.textContent = t.title;
       const badge = document.createElement("span");
-      badge.className = "font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800";
+      badge.className = "ps-badge";
       badge.textContent = t.framework;
-      top.appendChild(badge);
+      top.append(titleSpan, badge);
 
       const desc = document.createElement("p");
-      desc.className = "text-slate-600 dark:text-slate-400";
+      desc.className = "text-[12px] text-[var(--ps-text-muted)] leading-snug";
       desc.textContent = t.description;
 
-      btn.appendChild(top);
-      btn.appendChild(desc);
+      btn.append(top, desc);
       btn.addEventListener("click", () => selectTemplate(t));
       listEl.appendChild(btn);
     });
@@ -71,24 +70,22 @@ export function initTemplatesView({ showBanner, applyToPlayground, switchToPlayg
     (tpl.variables || []).forEach((v) => {
       varState[v] = (tpl.example_variables && tpl.example_variables[v]) || "";
       const wrap = document.createElement("div");
-      wrap.className = "space-y-1";
       const lbl = document.createElement("label");
-      lbl.className = "block text-[11px] font-mono font-semibold";
+      lbl.className = "ps-label ps-mono";
       lbl.htmlFor = `tpl-var-${v}`;
       lbl.textContent = `{{${v}}}`;
 
       const ta = document.createElement("textarea");
       ta.id = `tpl-var-${v}`;
       ta.rows = 2;
-      ta.className = "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-2 text-xs font-mono";
+      ta.className = "ps-textarea";
       ta.value = varState[v];
       ta.addEventListener("input", () => {
         varState[v] = ta.value;
         updateRender();
       });
 
-      wrap.appendChild(lbl);
-      wrap.appendChild(ta);
+      wrap.append(lbl, ta);
       varsBox.appendChild(wrap);
     });
 
@@ -103,7 +100,6 @@ export function initTemplatesView({ showBanner, applyToPlayground, switchToPlayg
         variables: varState,
         escape_delimiters: true,
       });
-      currentRendered = rendered;
       preSys.textContent = rendered.rendered_system_prompt;
       preUser.textContent = rendered.rendered_user_prompt;
     } catch (err) {

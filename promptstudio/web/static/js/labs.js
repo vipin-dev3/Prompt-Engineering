@@ -10,8 +10,9 @@ import {
   runCotLab,
   runFewShotLab,
   runSelfConsistencyLab,
-} from "./api.js";
-import { renderComparison } from "./compare.js";
+} from "./api.js?v=2";
+import { renderComparison } from "./compare.js?v=2";
+import { renderSkeletonRows } from "./ui.js?v=2";
 
 export function initLabs({ health, showBanner }) {
   const selProvider = document.getElementById("labs-sel-provider");
@@ -45,10 +46,7 @@ export function initLabs({ health, showBanner }) {
     btn.addEventListener("click", () => {
       const target = btn.dataset.labTab;
       subTabs.forEach((b) => {
-        const active = b.dataset.labTab === target;
-        b.className = active
-          ? "lab-subtab px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white"
-          : "lab-subtab px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700";
+        b.classList.toggle("is-active", b.dataset.labTab === target);
       });
       Object.entries(subPanels).forEach(([k, el]) => el.classList.toggle("hidden", k !== target));
     });
@@ -64,7 +62,8 @@ export function initLabs({ health, showBanner }) {
   btnRunFs.addEventListener("click", async () => {
     if (!fsSelDataset.value) return;
     btnRunFs.disabled = true;
-    btnRunFs.textContent = "Running Few-Shot Lab...";
+    btnRunFs.textContent = "Running…";
+    renderSkeletonRows(fsResults, 4);
     try {
       const limitVal = fsInpLimit.value.trim();
       const res = await runFewShotLab({
@@ -79,12 +78,13 @@ export function initLabs({ health, showBanner }) {
           `Estimated cost $${res.estimate.estimated_max_cost_usd} exceeds limit $${res.estimate.max_cost_limit_usd}. Lower Case Limit to test fewer cases.`,
           "warn"
         );
+        fsResults.replaceChildren();
         return;
       }
       renderComparison(fsResults, res.comparison);
       if (res.note) {
         const noteEl = document.createElement("p");
-        noteEl.className = "text-xs text-slate-600 dark:text-slate-300 font-medium";
+        noteEl.className = "text-[13px] text-[var(--ps-text-muted)] font-medium";
         noteEl.textContent = res.note;
         fsResults.prepend(noteEl);
       }
@@ -92,7 +92,7 @@ export function initLabs({ health, showBanner }) {
       showBanner(`Few-Shot Lab failed: ${err.message}`, "error");
     } finally {
       btnRunFs.disabled = false;
-      btnRunFs.textContent = "Run Few-Shot Comparison";
+      btnRunFs.textContent = "Run Lab";
     }
   });
 
@@ -105,7 +105,8 @@ export function initLabs({ health, showBanner }) {
   btnRunCot.addEventListener("click", async () => {
     if (!cotSelDataset.value) return;
     btnRunCot.disabled = true;
-    btnRunCot.textContent = "Running CoT Lab...";
+    btnRunCot.textContent = "Running…";
+    renderSkeletonRows(cotResults, 4);
     try {
       const limitVal = cotInpLimit.value.trim();
       const res = await runCotLab({
@@ -119,12 +120,13 @@ export function initLabs({ health, showBanner }) {
           `Estimated cost $${res.estimate.estimated_max_cost_usd} exceeds limit $${res.estimate.max_cost_limit_usd}. Lower Case Limit.`,
           "warn"
         );
+        cotResults.replaceChildren();
         return;
       }
       renderComparison(cotResults, res.comparison);
       if (res.note) {
         const noteEl = document.createElement("p");
-        noteEl.className = "text-xs text-slate-600 dark:text-slate-300 font-medium";
+        noteEl.className = "text-[13px] text-[var(--ps-text-muted)] font-medium";
         noteEl.textContent = res.note;
         cotResults.prepend(noteEl);
       }
@@ -132,7 +134,7 @@ export function initLabs({ health, showBanner }) {
       showBanner(`CoT Lab failed: ${err.message}`, "error");
     } finally {
       btnRunCot.disabled = false;
-      btnRunCot.textContent = "Run Direct vs Step-by-Step";
+      btnRunCot.textContent = "Run CoT Lab";
     }
   });
 
@@ -150,7 +152,8 @@ export function initLabs({ health, showBanner }) {
       return;
     }
     btnRunSc.disabled = true;
-    btnRunSc.textContent = "Sampling...";
+    btnRunSc.textContent = "Sampling…";
+    renderSkeletonRows(scResults, 3);
     try {
       const expRaw = scExpected.value.trim();
       const expected = expRaw === "" ? null : Number(expRaw);
@@ -187,7 +190,8 @@ export function initLabs({ health, showBanner }) {
       return;
     }
     btnRunChain.disabled = true;
-    btnRunChain.textContent = "Running Chain...";
+    btnRunChain.textContent = "Running Chain…";
+    renderSkeletonRows(chainResults, 3);
     try {
       const { result } = await runChainLab({
         provider: selProvider.value,
@@ -238,41 +242,39 @@ export function initLabs({ health, showBanner }) {
 function renderSelfConsistency(container, res) {
   container.replaceChildren();
   const hdr = document.createElement("div");
-  hdr.className = "rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs space-y-1";
+  hdr.className = "rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] p-3.5 text-[13px] space-y-1";
   const title = document.createElement("div");
-  title.className = "font-bold";
+  title.className = "font-semibold";
   const fakeTag = res.is_fake ? " [FakeProvider]" : "";
   title.textContent = `Majority Winner: ${res.winner_answer || "(none)"} (${res.winner_votes}/${res.num_samples} votes, ${(res.agreement_ratio * 100).toFixed(1)}% agreement)${fakeTag}`;
   hdr.appendChild(title);
 
   const meta = document.createElement("div");
-  meta.className = "font-mono text-[11px] text-slate-500";
+  meta.className = "ps-mono text-[12px] text-[var(--ps-text-muted)]";
   const costStr = res.total_cost_usd != null ? `$${Number(res.total_cost_usd).toFixed(6)}` : "unknown";
   meta.textContent = `Tokens: ${res.total_input_tokens} in / ${res.total_output_tokens} out · Mean Latency: ${res.mean_latency_ms ?? "unknown"} ms · Cost: ${costStr}`;
   hdr.appendChild(meta);
 
   if (res.baseline_sample_grade && res.consensus_grade) {
     const gr = document.createElement("div");
-    gr.className = "font-mono text-[11px] font-semibold";
+    gr.className = "ps-mono text-[12px] font-medium";
     gr.textContent = `Sample #1: ${res.baseline_sample_grade.passed ? "PASS" : "FAIL"} · Majority Consensus: ${res.consensus_grade.passed ? "PASS" : "FAIL"}`;
     hdr.appendChild(gr);
   }
   container.appendChild(hdr);
 
   const list = document.createElement("div");
-  list.className = "grid grid-cols-1 md:grid-cols-2 gap-2";
+  list.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
   (res.samples || []).forEach((s) => {
     const card = document.createElement("div");
-    card.className = "rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5 text-xs space-y-1";
+    card.className = "rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] p-3 text-[13px] space-y-1.5";
     const h = document.createElement("div");
-    h.className = "font-mono text-[11px] font-bold";
-    h.textContent = `Sample #${s.sample_index} -> Answer: ${s.extracted_answer || "(error)"}`;
-    card.appendChild(h);
-
+    h.className = "ps-mono text-[12px] font-semibold";
+    h.textContent = `Sample #${s.sample_index} → Answer: ${s.extracted_answer || "(error)"}`;
     const out = document.createElement("pre");
-    out.className = "font-mono text-[11px] whitespace-pre-wrap max-h-28 overflow-y-auto";
+    out.className = "ps-code-box max-h-28 text-[12px]";
     out.textContent = s.error ? `Error: ${s.error}` : s.raw_output;
-    card.appendChild(out);
+    card.append(h, out);
     list.appendChild(card);
   });
   container.appendChild(list);
@@ -281,23 +283,21 @@ function renderSelfConsistency(container, res) {
 function renderChainResult(container, res) {
   container.replaceChildren();
   const hdr = document.createElement("div");
-  hdr.className = "rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs font-mono";
+  hdr.className = "rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] p-3.5 text-[12px] ps-mono";
   const costStr = res.total_cost_usd != null ? `$${Number(res.total_cost_usd).toFixed(6)}` : "unknown";
   hdr.textContent = `Chain Completed (${res.steps.length} steps${res.is_fake ? ", FakeProvider" : ""}) · Tokens: ${res.total_input_tokens} in / ${res.total_output_tokens} out · Total Latency: ${res.total_latency_ms} ms · Cost: ${costStr}`;
   container.appendChild(hdr);
 
   (res.steps || []).forEach((st) => {
     const card = document.createElement("div");
-    card.className = "rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs space-y-1.5";
+    card.className = "rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] p-3.5 text-[13px] space-y-2";
     const title = document.createElement("div");
-    title.className = "font-bold";
+    title.className = "font-semibold";
     title.textContent = `Step ${st.step_index}: ${st.name} (${st.latency_ms} ms)`;
-    card.appendChild(title);
-
     const out = document.createElement("pre");
-    out.className = "font-mono text-[11px] whitespace-pre-wrap bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-2 max-h-40 overflow-y-auto";
+    out.className = "ps-code-box max-h-40 text-[12px]";
     out.textContent = st.output_text;
-    card.appendChild(out);
+    card.append(title, out);
     container.appendChild(card);
   });
 }

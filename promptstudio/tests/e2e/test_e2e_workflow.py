@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 import uvicorn
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from promptstudio.api.main import create_app
 from promptstudio.core.config import Settings
@@ -57,7 +57,7 @@ def test_write_run_evaluate_compare_e2e(tmp_path: Path):
             # Verify FakeProvider badge is visibly shown
             badge = page.locator("#provider-mode-badge")
             assert badge.is_visible()
-            assert "FAKE PROVIDER" in badge.inner_text()
+            expect(badge).to_contain_text("FAKE PROVIDER")
 
             # 0. HOME SCREEN (OPTIMIZER): Optimize a messy prompt, run both, send to Playground
             page.fill("#opt-txt-prompt", "Hi there, please kindly classify {{message}} cleanly.")
@@ -126,14 +126,25 @@ def test_write_run_evaluate_compare_e2e(tmp_path: Path):
             page.wait_for_selector("#compare-results-container >> text=Baseline:")
             assert "Case #22" in page.locator("#compare-results-container").inner_text()
 
-            # Mobile viewport check (no horizontal overflow across views)
+            # Verify Command Palette opens with Ctrl+K and closes with Escape
+            page.keyboard.press("Control+k")
+            page.wait_for_selector("#cmd-palette-dialog:not(.hidden)")
+            page.fill("#cmd-palette-input", "Playground")
+            page.keyboard.press("Enter")
+            page.wait_for_selector("#view-playground:not(.hidden)")
+            page.click("button[data-nav='optimizer']")
+
+            # Mobile viewport check (375px drawer navigation + zero horizontal overflow across views)
             page.set_viewport_size({"width": 375, "height": 812})
             for nav_name in ("optimizer", "playground", "datasets", "evals", "compare", "labs", "assistant", "injection", "templates"):
+                page.click("#btn-mobile-drawer")
+                page.wait_for_selector("#app-sidebar.is-drawer-open")
                 page.click(f"button[data-nav='{nav_name}']")
                 overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
                 assert overflow is False, f"Horizontal overflow detected on mobile view: {nav_name}"
 
-            # Keyboard tablist navigation check
+            # Reset to desktop and test keyboard tablist navigation
+            page.set_viewport_size({"width": 1280, "height": 840})
             opt_tab = page.locator("button[data-nav='optimizer']")
             opt_tab.focus()
             page.keyboard.press("ArrowRight")

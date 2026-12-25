@@ -1,9 +1,10 @@
 /**
- * Playground view controller.
+ * Playground & Run History view controller.
  * Security invariant: never insert model outputs, variables, or error text via innerHTML.
  */
 
-import { countTokens, diffPromptVersions, fetchHistory, getPrompt, listPrompts, renderPreview, savePromptVersion, streamPlaygroundRun } from "./api.js";
+import { countTokens, diffPromptVersions, fetchHistory, getPrompt, listPrompts, renderPreview, savePromptVersion, streamPlaygroundRun } from "./api.js?v=2";
+import { renderHighlightedDiff, renderSkeletonRows } from "./ui.js?v=2";
 
 export function initPlayground({ health, showBanner }) {
   const txtSystem = document.getElementById("txt-system-prompt");
@@ -41,14 +42,12 @@ export function initPlayground({ health, showBanner }) {
 
   const providerBadge = document.getElementById("provider-mode-badge");
 
-  // State for variable values across edits
   const variableValues = {
     message: "Oh great, my package arrived 3 days late and soaked in rain. Truly stellar delivery.",
   };
   let previewTimer = null;
   let isRunning = false;
 
-  // Populate providers & models from /api/health
   if (health.fake_provider_enabled) {
     const fakeOpt = document.createElement("option");
     fakeOpt.value = "fake";
@@ -59,28 +58,25 @@ export function initPlayground({ health, showBanner }) {
     selProvider.value = "fake";
   }
 
-  const models = health.configured_models || [];
-  models.forEach((m) => {
+  (health.configured_models || []).forEach((m) => {
     const opt = document.createElement("option");
     opt.value = m;
     const priceInfo = health.pricing && health.pricing[m];
-    opt.textContent = priceInfo ? `${m} ($${priceInfo.input_per_1m}/$${priceInfo.output_per_1m} per 1M)` : `${m} (pricing unknown)`;
-    if (m === health.default_model) {
-      opt.selected = true;
-    }
+    opt.textContent = priceInfo ? `${m} ($${priceInfo.input_per_1m}/$${priceInfo.output_per_1m})` : `${m} (pricing unknown)`;
+    if (m === health.default_model) opt.selected = true;
     selModel.appendChild(opt);
   });
 
   function updateProviderBadge() {
     if (selProvider.value === "fake") {
-      providerBadge.textContent = "FAKE PROVIDER ACTIVE";
-      providerBadge.className = "px-2 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border border-amber-400";
+      providerBadge.textContent = "FAKE PROVIDER";
+      providerBadge.className = "ps-badge ps-badge-warn";
     } else if (!health.has_gemini_key) {
-      providerBadge.textContent = "NO GEMINI API KEY";
-      providerBadge.className = "px-2 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-300 border border-rose-400";
+      providerBadge.textContent = "NO API KEY";
+      providerBadge.className = "ps-badge ps-badge-error";
     } else {
       providerBadge.textContent = "GEMINI LIVE";
-      providerBadge.className = "px-2 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-400";
+      providerBadge.className = "ps-badge ps-badge-success";
     }
   }
   updateProviderBadge();
@@ -102,19 +98,17 @@ export function initPlayground({ health, showBanner }) {
 
   function syncVariableInputs(varNames) {
     lblVarCount.textContent = `${varNames.length} detected`;
-    // Preserve focus if user is currently typing in one of the variable inputs
     const activeName = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.varName : null;
 
     if (varNames.length === 0) {
       varContainer.replaceChildren();
       const emptyMsg = document.createElement("p");
-      emptyMsg.className = "text-xs text-slate-500 dark:text-slate-400";
-      emptyMsg.textContent = "No {{variables}} detected in the user prompt.";
+      emptyMsg.className = "text-[13px] text-[var(--ps-text-muted)]";
+      emptyMsg.textContent = "No {{variables}} detected in user prompt.";
       varContainer.appendChild(emptyMsg);
       return;
     }
 
-    // Only rebuild DOM if the variable name list actually changed
     const existingNames = Array.from(varContainer.querySelectorAll("[data-var-name]")).map((el) => el.dataset.varName);
     const unchanged =
       existingNames.length === varNames.length &&
@@ -124,10 +118,8 @@ export function initPlayground({ health, showBanner }) {
     varContainer.replaceChildren();
     varNames.forEach((name) => {
       const wrapper = document.createElement("div");
-      wrapper.className = "space-y-1";
-
       const label = document.createElement("label");
-      label.className = "block text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300";
+      label.className = "ps-label ps-mono";
       label.htmlFor = `var-input-${name}`;
       label.textContent = `{{${name}}}`;
 
@@ -135,8 +127,8 @@ export function initPlayground({ health, showBanner }) {
       input.id = `var-input-${name}`;
       input.rows = 2;
       input.dataset.varName = name;
-      input.className = "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-2 text-xs font-mono";
-      input.placeholder = `Value for ${name}...`;
+      input.className = "ps-textarea";
+      input.placeholder = `Value for ${name}…`;
       input.value = variableValues[name] ?? "";
       input.addEventListener("input", () => {
         variableValues[name] = input.value;
@@ -144,13 +136,10 @@ export function initPlayground({ health, showBanner }) {
       });
       input.addEventListener("keydown", handleShortcut);
 
-      wrapper.appendChild(label);
-      wrapper.appendChild(input);
+      wrapper.append(label, input);
       varContainer.appendChild(wrapper);
 
-      if (activeName === name) {
-        input.focus();
-      }
+      if (activeName === name) input.focus();
     });
   }
 
@@ -195,7 +184,7 @@ export function initPlayground({ health, showBanner }) {
   }
 
   btnCountTokens.addEventListener("click", async () => {
-    preflightInfo.textContent = "Counting input tokens...";
+    preflightInfo.textContent = "Counting…";
     try {
       const res = await countTokens({
         provider: selProvider.value,
@@ -206,27 +195,24 @@ export function initPlayground({ health, showBanner }) {
         escape_delimiters: chkEscape.checked,
       });
       if (!res.measured) {
-        preflightInfo.textContent = `Pre-flight input tokens: unavailable (${res.reason})`;
+        preflightInfo.textContent = `Unavailable (${res.reason})`;
         return;
       }
       const costStr =
         res.estimated_input_cost_usd === null
           ? "unknown"
           : `$${res.estimated_input_cost_usd.toFixed(6)}`;
-      const fakeTag = res.is_fake ? " [FakeProvider]" : "";
-      preflightInfo.textContent = `Pre-flight input tokens: ${res.input_tokens} (est. input cost: ${costStr})${fakeTag}`;
+      const fakeTag = res.is_fake ? " [Fake]" : "";
+      preflightInfo.textContent = `${res.input_tokens} in tok · ${costStr}${fakeTag}`;
     } catch (err) {
-      preflightInfo.textContent = `Pre-flight token check failed: ${err.message}`;
+      preflightInfo.textContent = `Count failed: ${err.message}`;
     }
   });
 
   function resetMetrics() {
-    metricIn.textContent = "—";
-    metricOut.textContent = "—";
-    metricThink.textContent = "—";
-    metricTotal.textContent = "—";
-    metricLatency.textContent = "—";
-    metricCost.textContent = "—";
+    [metricIn, metricOut, metricThink, metricTotal, metricLatency, metricCost].forEach((el) => {
+      el.textContent = "—";
+    });
   }
 
   function formatMetricValue(val) {
@@ -255,8 +241,9 @@ export function initPlayground({ health, showBanner }) {
 
     isRunning = true;
     btnRun.disabled = true;
-    btnRun.textContent = "Running...";
-    lblRunState.textContent = "Streaming...";
+    btnRun.textContent = "Streaming…";
+    lblRunState.textContent = "Streaming…";
+    lblRunState.className = "ps-badge ps-badge-accent";
     emptyState.classList.add("hidden");
     preOutput.classList.remove("hidden");
     preOutput.textContent = "";
@@ -268,9 +255,7 @@ export function initPlayground({ health, showBanner }) {
     try {
       await streamPlaygroundRun(payload, {
         onChunk: ({ delta_text, delta_thinking }) => {
-          if (delta_text) {
-            preOutput.textContent += delta_text;
-          }
+          if (delta_text) preOutput.textContent += delta_text;
           if (delta_thinking) {
             detailsThinking.classList.remove("hidden");
             preThinking.textContent += delta_thinking;
@@ -293,18 +278,21 @@ export function initPlayground({ health, showBanner }) {
               ? "unknown"
               : `$${u.estimated_cost_usd.toFixed(6)}`;
           lblRunState.textContent = response.is_fake ? "Done (FakeProvider)" : "Done";
+          lblRunState.className = response.is_fake ? "ps-badge ps-badge-warn" : "ps-badge ps-badge-success";
           btnCopy.classList.remove("hidden");
         },
         onError: ({ error }) => {
           errBox.textContent = error || "Stream error occurred.";
           errBox.classList.remove("hidden");
           lblRunState.textContent = "Error";
+          lblRunState.className = "ps-badge ps-badge-error";
         },
       });
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");
       lblRunState.textContent = "Error";
+      lblRunState.className = "ps-badge ps-badge-error";
       if (!preOutput.textContent) {
         preOutput.classList.add("hidden");
         emptyState.classList.remove("hidden");
@@ -336,10 +324,9 @@ export function initPlayground({ health, showBanner }) {
     }
   });
 
-  // Initial render
   refreshPreview();
 
-  // ---- Versioning & Diff Controls ----
+  // ---- Versioning & Diff ----
   const selSavedPrompt = document.getElementById("sel-saved-prompt");
   const inpSaveName = document.getElementById("inp-save-prompt-name");
   const inpSaveNotes = document.getElementById("inp-save-version-notes");
@@ -357,7 +344,7 @@ export function initPlayground({ health, showBanner }) {
       selSavedPrompt.replaceChildren();
       const placeholder = document.createElement("option");
       placeholder.value = "";
-      placeholder.textContent = prompts.length ? "Select saved prompt..." : "No saved prompts yet";
+      placeholder.textContent = prompts.length ? "Select saved prompt…" : "No saved prompts yet";
       selSavedPrompt.appendChild(placeholder);
 
       prompts.forEach((p) => {
@@ -368,11 +355,9 @@ export function initPlayground({ health, showBanner }) {
         selSavedPrompt.appendChild(opt);
       });
 
-      if (selectName) {
-        await loadPromptVersions(selectName);
-      }
+      if (selectName) await loadPromptVersions(selectName);
     } catch {
-      // Non-fatal on initial load
+      // Non-fatal
     }
   }
 
@@ -387,15 +372,15 @@ export function initPlayground({ health, showBanner }) {
       const versions = prompt.versions || [];
       versions.forEach((v, idx) => {
         const row = document.createElement("div");
-        row.className = "flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs";
+        row.className = "flex items-center justify-between gap-2 rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] px-3 py-2 text-[13px]";
 
         const label = document.createElement("span");
-        label.className = "font-mono truncate";
+        label.className = "ps-mono truncate";
         label.textContent = `v${v.version_number} · ${v.model_id}${v.notes ? " — " + v.notes : ""}`;
 
         const loadBtn = document.createElement("button");
         loadBtn.type = "button";
-        loadBtn.className = "px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white font-semibold shrink-0";
+        loadBtn.className = "ps-btn ps-btn-ghost ps-btn-sm shrink-0";
         loadBtn.textContent = "Load";
         loadBtn.addEventListener("click", () => {
           txtSystem.value = v.system_prompt;
@@ -406,8 +391,7 @@ export function initPlayground({ health, showBanner }) {
           showBanner(`Loaded ${prompt.name} v${v.version_number} (immutable).`, "info");
         });
 
-        row.appendChild(label);
-        row.appendChild(loadBtn);
+        row.append(label, loadBtn);
         versionsListEl.appendChild(row);
 
         const optA = document.createElement("option");
@@ -479,9 +463,9 @@ export function initPlayground({ health, showBanner }) {
       if (diff.system_diff) parts.push(diff.system_diff);
       if (diff.user_diff) parts.push(diff.user_diff);
       if (diff.model_changed) {
-        parts.push(`Model: ${diff.version_a.model_id} -> ${diff.version_b.model_id}`);
+        parts.push(`@@ model @@\n-${diff.version_a.model_id}\n+${diff.version_b.model_id}`);
       }
-      preDiffOutput.textContent = parts.length ? parts.join("\n\n") : "No differences between selected versions.";
+      renderHighlightedDiff(preDiffOutput, parts.join("\n"));
       preDiffOutput.classList.remove("hidden");
     } catch (err) {
       showBanner(`Diff failed: ${err.message}`, "error");
@@ -503,13 +487,9 @@ export function initPlayground({ health, showBanner }) {
   };
 }
 
-export async function loadRunHistory() {
+export async function loadRunHistory(actions = null) {
   const container = document.getElementById("history-list");
-  container.replaceChildren();
-  const loading = document.createElement("p");
-  loading.className = "text-slate-500 font-mono";
-  loading.textContent = "Loading run history...";
-  container.appendChild(loading);
+  renderSkeletonRows(container, 4);
 
   try {
     const data = await fetchHistory(25);
@@ -517,8 +497,8 @@ export async function loadRunHistory() {
     container.replaceChildren();
 
     if (runs.length === 0) {
-      const empty = document.createElement("p");
-      empty.className = "text-slate-500 dark:text-slate-400 py-4 text-center";
+      const empty = document.createElement("div");
+      empty.className = "p-6 text-center text-[13px] text-[var(--ps-text-muted)]";
       empty.textContent = "No playground runs recorded yet.";
       container.appendChild(empty);
       return;
@@ -526,42 +506,53 @@ export async function loadRunHistory() {
 
     runs.forEach((run) => {
       const card = document.createElement("article");
-      card.className = "rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 space-y-1.5";
+      card.className = "p-4 border-b border-[var(--ps-border)] last:border-b-0 space-y-2";
 
       const header = document.createElement("div");
-      header.className = "flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]";
+      header.className = "flex flex-wrap items-center justify-between gap-2 ps-mono text-[12px]";
 
       const left = document.createElement("span");
-      left.className = "font-bold";
+      left.className = "font-semibold";
       left.textContent = `${run.model_id} (${run.provider}) · ${run.status.toUpperCase()}`;
 
-      const right = document.createElement("span");
-      right.className = "text-slate-500";
+      const rightWrap = document.createElement("div");
+      rightWrap.className = "flex flex-wrap items-center gap-3 text-[var(--ps-text-muted)]";
+
       const cost = run.estimated_cost_usd == null ? "unknown" : `$${Number(run.estimated_cost_usd).toFixed(6)}`;
       const lat = run.latency_ms == null ? "unknown" : `${Number(run.latency_ms).toFixed(1)} ms`;
       const tok = run.total_tokens == null ? "unknown" : `${run.total_tokens} tok`;
-      right.textContent = `${tok} · ${lat} · ${cost}`;
+      const stats = document.createElement("span");
+      stats.textContent = `${tok} · ${lat} · ${cost}`;
+      rightWrap.appendChild(stats);
 
-      header.appendChild(left);
-      header.appendChild(right);
-      card.appendChild(header);
+      if (actions && actions.openInPlayground) {
+        const reopen = document.createElement("button");
+        reopen.type = "button";
+        reopen.className = "ps-btn ps-btn-ghost ps-btn-sm";
+        reopen.textContent = "Open in Playground";
+        reopen.addEventListener("click", () => {
+          actions.openInPlayground(run.system_prompt || "", run.user_prompt || "");
+        });
+        rightWrap.appendChild(reopen);
+      }
+
+      header.append(left, rightWrap);
 
       const promptPreview = document.createElement("p");
-      promptPreview.className = "font-mono text-slate-600 dark:text-slate-400 truncate";
+      promptPreview.className = "ps-mono text-[12px] text-[var(--ps-text-muted)] truncate";
       promptPreview.textContent = `Prompt: ${run.rendered_user_prompt}`;
-      card.appendChild(promptPreview);
 
       const body = document.createElement("pre");
-      body.className = "font-mono whitespace-pre-wrap text-slate-800 dark:text-slate-200 max-h-28 overflow-y-auto";
+      body.className = "ps-code-box max-h-28 text-[12px]";
       body.textContent = run.status === "error" ? `Error: ${run.error_message || "Unknown error"}` : run.output_text;
-      card.appendChild(body);
 
+      card.append(header, promptPreview, body);
       container.appendChild(card);
     });
   } catch (err) {
     container.replaceChildren();
-    const errEl = document.createElement("p");
-    errEl.className = "text-rose-600 dark:text-rose-400";
+    const errEl = document.createElement("div");
+    errEl.className = "ps-alert ps-alert-error";
     errEl.textContent = `Failed to load history: ${err.message}`;
     container.appendChild(errEl);
   }

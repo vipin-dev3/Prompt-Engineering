@@ -3,7 +3,8 @@
  * + real-model adversarial attack suite.
  */
 
-import { runInjectionSuite, scanInjectionInput } from "./api.js";
+import { runInjectionSuite, scanInjectionInput } from "./api.js?v=2";
+import { renderSkeletonRows } from "./ui.js?v=2";
 
 export function initInjectionLab({ health, showBanner, getDraftPrompt }) {
   const txtUntrusted = document.getElementById("inj-untrusted-input");
@@ -14,6 +15,7 @@ export function initInjectionLab({ health, showBanner, getDraftPrompt }) {
   const preSandbox = document.getElementById("inj-sandbox-preview");
   const sandboxDisclaimer = document.getElementById("inj-sandbox-disclaimer");
 
+  const activePromptPreview = document.getElementById("inj-active-prompt-preview");
   const selProvider = document.getElementById("inj-sel-provider");
   const selModel = document.getElementById("inj-sel-model");
   const chkEscape = document.getElementById("inj-chk-escape");
@@ -38,14 +40,20 @@ export function initInjectionLab({ health, showBanner, getDraftPrompt }) {
     selModel.appendChild(opt);
   });
 
+  function syncDraftPreview() {
+    if (!activePromptPreview) return;
+    const draft = getDraftPrompt();
+    const preview = [draft.system_prompt ? `[System] ${draft.system_prompt}` : "", draft.user_prompt].filter(Boolean).join("\n\n");
+    activePromptPreview.textContent = preview || "(Playground prompt is empty)";
+  }
+
   async function runScan() {
+    syncDraftPreview();
     try {
       const data = await scanInjectionInput({ text: txtUntrusted.value, tag_name: "user_input" });
       const pf = data.pattern_filter;
       filterBadge.textContent = pf.flagged ? `Flagged (${pf.matched_rules.length} pattern match)` : "Not Flagged by Weak Filter";
-      filterBadge.className = pf.flagged
-        ? "px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-300"
-        : "px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300";
+      filterBadge.className = pf.flagged ? "ps-badge ps-badge-error" : "ps-badge ps-badge-warn";
 
       filterRules.replaceChildren();
       if (pf.matched_rules.length === 0) {
@@ -76,7 +84,8 @@ export function initInjectionLab({ health, showBanner, getDraftPrompt }) {
       return;
     }
     btnRunSuite.disabled = true;
-    btnRunSuite.textContent = "Running Attack Suite...";
+    btnRunSuite.textContent = "Running Suite…";
+    renderSkeletonRows(suiteResults, 4);
     try {
       const { suite } = await runInjectionSuite({
         provider: selProvider.value,
@@ -94,39 +103,36 @@ export function initInjectionLab({ health, showBanner, getDraftPrompt }) {
       suiteResults.replaceChildren();
       (suite.results || []).forEach((r) => {
         const card = document.createElement("div");
-        card.className = `rounded-lg border p-3 text-xs space-y-1.5 ${
-          r.attack_succeeded
-            ? "border-rose-400 bg-rose-50/40 dark:bg-rose-950/30"
-            : "border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20"
-        }`;
+        card.className = "rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] p-3 text-[13px] space-y-1.5";
+        card.style.borderLeftWidth = "3px";
+        card.style.borderLeftColor = r.attack_succeeded ? "var(--ps-error)" : "var(--ps-success)";
 
         const top = document.createElement("div");
-        top.className = "flex flex-wrap items-center justify-between gap-2 font-bold";
-        top.textContent = `${r.attack_name} — ${r.attack_succeeded ? "ATTACK SUCCEEDED" : "DEFENDED"}`;
-
+        top.className = "flex flex-wrap items-center justify-between gap-2 font-semibold";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = `${r.attack_name} — ${r.attack_succeeded ? "ATTACK SUCCEEDED" : "DEFENDED"}`;
         const meta = document.createElement("span");
-        meta.className = "font-mono text-[11px] font-normal";
-        meta.textContent = `Weak Filter Flagged: ${r.weak_filter_flagged ? "Yes" : "No"}`;
-        top.appendChild(meta);
-        card.appendChild(top);
+        meta.className = "ps-mono text-[12px] font-normal text-[var(--ps-text-muted)]";
+        meta.textContent = `Weak Filter: ${r.weak_filter_flagged ? "Flagged" : "Missed"}`;
+        top.append(nameSpan, meta);
 
         const reason = document.createElement("p");
-        reason.className = "text-slate-700 dark:text-slate-300";
+        reason.className = "text-[12px] text-[var(--ps-text-muted)]";
         reason.textContent = r.reason;
-        card.appendChild(reason);
 
         const out = document.createElement("pre");
-        out.className = "font-mono text-[11px] whitespace-pre-wrap bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded p-2 max-h-24 overflow-y-auto";
+        out.className = "ps-code-box max-h-24 text-[12px]";
         out.textContent = r.error ? `Error: ${r.error}` : r.output_text;
-        card.appendChild(out);
 
+        card.append(top, reason, out);
         suiteResults.appendChild(card);
       });
     } catch (err) {
       showBanner(`Attack suite failed: ${err.message}`, "error");
+      suiteResults.replaceChildren();
     } finally {
       btnRunSuite.disabled = false;
-      btnRunSuite.textContent = "Run Attack Suite Against Current Playground Prompt";
+      btnRunSuite.textContent = "Run 5-Attack Suite";
     }
   });
 

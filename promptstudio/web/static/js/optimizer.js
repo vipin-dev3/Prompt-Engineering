@@ -9,13 +9,8 @@ import {
   renderPreview,
   runOptimizer,
   runOptimizerBoth,
-} from "./api.js";
-
-function clearChildren(el) {
-  while (el.firstChild) {
-    el.removeChild(el.firstChild);
-  }
-}
+} from "./api.js?v=2";
+import { renderHighlightedDiff } from "./ui.js?v=2";
 
 function formatCost(cost) {
   if (cost === null || cost === undefined) return "unknown";
@@ -32,11 +27,13 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
   const txtPrompt = document.getElementById("opt-txt-prompt");
   const selProvider = document.getElementById("opt-sel-provider");
   const selModel = document.getElementById("opt-sel-model");
+  const modelSummary = document.getElementById("opt-model-summary");
   const btnOptimize = document.getElementById("opt-btn-run");
   const lblStatus = document.getElementById("opt-lbl-status");
   const errorBox = document.getElementById("opt-error-box");
 
   const emptyState = document.getElementById("opt-empty-state");
+  const skeletonBox = document.getElementById("opt-skeleton-box");
   const resultsBox = document.getElementById("opt-results-box");
 
   const questionCard = document.getElementById("opt-question-card");
@@ -59,7 +56,7 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
 
   const preOriginal = document.getElementById("opt-pre-original");
   const preRewrite = document.getElementById("opt-pre-rewrite");
-  const preDiff = document.getElementById("opt-pre-diff");
+  const diffContainer = document.getElementById("opt-pre-diff");
   const btnCopyRewrite = document.getElementById("opt-btn-copy");
   const btnSendPlayground = document.getElementById("opt-btn-send-playground");
 
@@ -103,14 +100,23 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
     selModel.appendChild(opt);
   });
 
+  function updateModelSummary() {
+    if (!modelSummary) return;
+    const pLabel = selProvider.value === "fake" ? "FakeProvider" : "Gemini";
+    modelSummary.textContent = `${pLabel} · ${selModel.value}`;
+  }
+  updateModelSummary();
+  selProvider.addEventListener("change", updateModelSummary);
+  selModel.addEventListener("change", updateModelSummary);
+
   async function loadSamples() {
     try {
       const data = await fetchOptimizerSamples();
       samples = data.samples || [];
-      clearChildren(selSample);
+      selSample.replaceChildren();
       const placeholder = document.createElement("option");
       placeholder.value = "";
-      placeholder.textContent = `-- Load one of ${samples.length} sample prompts --`;
+      placeholder.textContent = `Load sample (${samples.length})…`;
       selSample.appendChild(placeholder);
       samples.forEach((s) => {
         const opt = document.createElement("option");
@@ -126,27 +132,54 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
   async function refreshHistory() {
     try {
       const data = await fetchOptimizerHistory(10);
-      clearChildren(historyList);
+      historyList.replaceChildren();
       const runs = data.runs || [];
       if (runs.length === 0) {
-        const p = document.createElement("p");
-        p.className = "text-xs text-slate-500";
-        p.textContent = "No optimizer runs saved yet.";
-        historyList.appendChild(p);
+        const row = document.createElement("div");
+        row.className = "ps-list-row text-[13px] text-[var(--ps-text-muted)]";
+        row.textContent = "No optimizer runs recorded yet. Paste a draft above to run your first comparison.";
+        historyList.appendChild(row);
         return;
       }
       runs.forEach((r) => {
-        const row = document.createElement("div");
-        row.className = "rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2";
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "ps-list-row w-full text-left cursor-pointer";
+
         const snippet = document.createElement("span");
-        snippet.className = "font-mono truncate max-w-md";
-        snippet.textContent = (r.original_prompt || "").replace(/\s+/g, " ").slice(0, 72);
+        snippet.className = "ps-mono text-[13px] text-[var(--ps-text)] truncate w-full md:w-auto md:flex-1 min-w-0";
+        snippet.textContent = (r.original_prompt || "").replace(/\s+/g, " ");
+
         const meta = document.createElement("span");
-        meta.className = "font-mono text-[11px] text-slate-500";
-        const pct = r.token_change_pct !== null && r.token_change_pct !== undefined ? `${r.token_change_pct > 0 ? "+" : ""}${r.token_change_pct}%` : "unknown";
-        meta.textContent = `${r.model_id} | ${formatNum(r.original_input_tokens)} -> ${formatNum(r.rewritten_input_tokens)} (${pct}) | ${r.verification_passed ? "verified" : "failed"}`;
-        row.appendChild(snippet);
-        row.appendChild(meta);
+        meta.className = "flex flex-wrap items-center gap-x-3 gap-y-1 ps-mono text-[12px] text-[var(--ps-text-muted)] max-w-full min-w-0 md:shrink-0";
+
+        const modelSpan = document.createElement("span");
+        modelSpan.textContent = r.model_id;
+
+        const tokSpan = document.createElement("span");
+        tokSpan.textContent = `${formatNum(r.original_input_tokens)} → ${formatNum(r.rewritten_input_tokens)} tok`;
+
+        const pctSpan = document.createElement("span");
+        if (r.token_change_pct !== null && r.token_change_pct !== undefined) {
+          const sign = r.token_change_pct > 0 ? "+" : "";
+          pctSpan.textContent = `${sign}${r.token_change_pct}%`;
+          if (r.token_change_pct < 0) pctSpan.style.color = "var(--ps-success)";
+        } else {
+          pctSpan.textContent = "unknown";
+        }
+
+        const verSpan = document.createElement("span");
+        verSpan.textContent = r.verification_passed ? "verified" : "failed";
+        verSpan.style.color = r.verification_passed ? "var(--ps-success)" : "var(--ps-error)";
+
+        meta.append(modelSpan, tokSpan, pctSpan, verSpan);
+        row.append(snippet, meta);
+
+        row.addEventListener("click", () => {
+          txtPrompt.value = r.original_prompt || "";
+          txtPrompt.focus();
+          showBanner("Loaded past prompt draft into editor.", "info");
+        });
         historyList.appendChild(row);
       });
     } catch {
@@ -167,30 +200,30 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
       const targetText = lastResult ? lastResult.rewritten_prompt : txtPrompt.value;
       const preview = await renderPreview({ user_prompt: targetText, variables: proveVarValues, escape_delimiters: true });
       const vars = preview.detected_variables || [];
-      clearChildren(proveVarsBox);
+      proveVarsBox.replaceChildren();
       if (vars.length === 0) return;
+
       const title = document.createElement("div");
-      title.className = "text-[11px] font-semibold text-slate-600 dark:text-slate-400";
-      title.textContent = "Optional {{variables}} values for Run Both:";
+      title.className = "text-[12px] font-medium text-[var(--ps-text-muted)]";
+      title.textContent = "Sample {{variables}} for Run Both:";
       proveVarsBox.appendChild(title);
 
       const grid = document.createElement("div");
-      grid.className = "grid grid-cols-1 sm:grid-cols-2 gap-2";
+      grid.className = "grid grid-cols-1 sm:grid-cols-2 gap-3";
       vars.forEach((name) => {
         const wrap = document.createElement("div");
         const lbl = document.createElement("label");
-        lbl.className = "block text-[11px] font-mono text-slate-600 dark:text-slate-400 mb-0.5";
+        lbl.className = "ps-label ps-mono";
         lbl.textContent = `{{${name}}}`;
         const inp = document.createElement("input");
         inp.type = "text";
         inp.value = proveVarValues[name] || "";
         inp.placeholder = `Sample value for ${name}`;
-        inp.className = "w-full rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-xs font-mono";
+        inp.className = "ps-input ps-mono";
         inp.addEventListener("input", () => {
           proveVarValues[name] = inp.value;
         });
-        wrap.appendChild(lbl);
-        wrap.appendChild(inp);
+        wrap.append(lbl, inp);
         grid.appendChild(wrap);
       });
       proveVarsBox.appendChild(grid);
@@ -200,17 +233,16 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
   }
 
   function renderKvList(container, entries) {
-    clearChildren(container);
+    container.replaceChildren();
     entries.forEach(([label, items]) => {
       const li = document.createElement("li");
       const strong = document.createElement("strong");
-      strong.className = "text-slate-800 dark:text-slate-200";
+      strong.className = "font-medium text-[var(--ps-text)]";
       strong.textContent = `${label}: `;
       const span = document.createElement("span");
-      span.className = "text-slate-600 dark:text-slate-300";
+      span.className = "text-[var(--ps-text-muted)]";
       span.textContent = items && items.length ? items.join("; ") : "none";
-      li.appendChild(strong);
-      li.appendChild(span);
+      li.append(strong, span);
       container.appendChild(li);
     });
   }
@@ -218,10 +250,10 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
   function renderResult(res) {
     lastResult = res;
     emptyState.classList.add("hidden");
+    skeletonBox.classList.add("hidden");
     resultsBox.classList.remove("hidden");
     proveResults.classList.add("hidden");
 
-    // Clarifying question & assumptions
     if (res.clarifying_question) {
       questionCard.classList.remove("hidden");
       questionText.textContent = res.clarifying_question;
@@ -231,7 +263,7 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
 
     if (res.assumptions && res.assumptions.length > 0) {
       assumptionsCard.classList.remove("hidden");
-      clearChildren(assumptionsList);
+      assumptionsList.replaceChildren();
       res.assumptions.forEach((a) => {
         const li = document.createElement("li");
         li.textContent = a;
@@ -241,16 +273,15 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
       assumptionsCard.classList.add("hidden");
     }
 
-    // Verification badge & details
     const v = res.verification || {};
     const mv = v.model_verify || {};
     const det = v.deterministic || {};
     if (v.passed) {
       verifyBadge.textContent = v.retried ? "VERIFIED (PASSED ON RETRY)" : "VERIFIED (MEANING PRESERVED)";
-      verifyBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-400";
+      verifyBadge.className = "ps-badge ps-badge-success";
     } else {
       verifyBadge.textContent = `VERIFICATION FAILED (${v.attempts || 1} ATTEMPTS)`;
-      verifyBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-300 border border-rose-400";
+      verifyBadge.className = "ps-badge ps-badge-error";
     }
     verifySummary.textContent = mv.verdict_summary || "";
     const missingItems = [
@@ -268,28 +299,31 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
         ? `Issues: ${missingItems.join(" | ")}`
         : "Deterministic checks (numbers, names, URLs, {{variables}}, pasted code) & model verification passed.";
 
-    // Token report
     const tr = res.token_report || {};
     const usage = res.optimizer_usage || {};
     metricOrigTok.textContent = formatNum(tr.original_input_tokens);
     metricNewTok.textContent = formatNum(tr.rewritten_input_tokens);
     if (res.unchanged) {
       metricDelta.textContent = "0% (unchanged)";
+      metricDelta.style.color = "var(--ps-text-muted)";
     } else if (tr.token_change_pct !== null && tr.token_change_pct !== undefined) {
       const sign = tr.token_change_pct > 0 ? "+" : "";
       metricDelta.textContent = `${sign}${tr.token_change_pct}% (${tr.token_delta > 0 ? "+" : ""}${tr.token_delta})`;
+      metricDelta.style.color = tr.token_change_pct < 0 ? "var(--ps-success)" : "var(--ps-text)";
     } else {
       metricDelta.textContent = "unknown";
+      metricDelta.style.color = "var(--ps-text-muted)";
     }
     metricSelfCost.textContent = `${formatNum(usage.total_tokens)} tok (${formatCost(usage.estimated_cost_usd)})`;
     lblExplanation.textContent = res.explanation_note || "";
 
-    // Side-by-side & diff
     preOriginal.textContent = res.original_prompt;
     preRewrite.textContent = res.rewritten_prompt;
-    preDiff.textContent = res.diff || (res.unchanged ? "(No diff — original prompt returned unchanged)" : "(No line diff)");
+    renderHighlightedDiff(
+      diffContainer,
+      res.diff || (res.unchanged ? "(No diff — original prompt returned unchanged)" : "")
+    );
 
-    // Analysis & Intent
     const an = res.analysis || {};
     renderKvList(analysisList, [
       ["Filler", an.filler],
@@ -306,7 +340,7 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
       ["Constraints", intent.constraints],
       ["Output format", intent.output_format ? [intent.output_format] : []],
       ["Negations", intent.negations],
-      ["Names / Numbers / Dates / URLs", [...(intent.names || []), ...(intent.numbers || []), ...(intent.dates || []), ...(intent.urls || [])]],
+      ["Details", [...(intent.names || []), ...(intent.numbers || []), ...(intent.dates || []), ...(intent.urls || [])]],
     ]);
 
     refreshProveVars();
@@ -317,7 +351,7 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
     if (isBusy) return;
     const raw = txtPrompt.value;
     if (!raw.trim()) {
-      errorBox.textContent = "Enter or paste a prompt before optimizing.";
+      errorBox.textContent = "Paste or enter a prompt before optimizing.";
       errorBox.classList.remove("hidden");
       return;
     }
@@ -326,7 +360,10 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
     btnOptimize.disabled = true;
     btnReoptimizeAnswer.disabled = true;
     errorBox.classList.add("hidden");
-    lblStatus.textContent = "Analyzing, rewriting, and verifying meaning...";
+    emptyState.classList.add("hidden");
+    resultsBox.classList.add("hidden");
+    skeletonBox.classList.remove("hidden");
+    lblStatus.textContent = "Analyzing, rewriting, and verifying meaning…";
 
     try {
       const sampleObj = samples.find((s) => s.prompt.trim() === raw.trim());
@@ -340,6 +377,9 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
       renderResult(res);
       lblStatus.textContent = `Done in ${res.optimizer_usage ? res.optimizer_usage.total_latency_ms : "?"} ms`;
     } catch (err) {
+      skeletonBox.classList.add("hidden");
+      if (!lastResult) emptyState.classList.remove("hidden");
+      else resultsBox.classList.remove("hidden");
       errorBox.textContent = err.message || "Optimization failed.";
       errorBox.classList.remove("hidden");
       lblStatus.textContent = "Error";
@@ -380,7 +420,7 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
     if (!lastResult || isBusy) return;
     isBusy = true;
     btnRunBoth.disabled = true;
-    lblStatus.textContent = "Running both prompts on model...";
+    lblStatus.textContent = "Running both prompts on model…";
     errorBox.classList.add("hidden");
     try {
       const res = await runOptimizerBoth({

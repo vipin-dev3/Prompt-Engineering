@@ -1,10 +1,11 @@
 /**
  * Assistant view: static Structure Checks (findings only, no score)
- * + Model-based critique & rewrite with diff + "Run Both on Your Dataset" (never auto-accepted).
+ * + Prompt Optimizer reuse + "Run Both on Your Dataset" (never auto-accepted).
  */
 
-import { checkStructure, listDatasets, requestRewrite, runAndCompare } from "./api.js";
-import { renderComparison } from "./compare.js";
+import { checkStructure, listDatasets, requestRewrite, runAndCompare } from "./api.js?v=2";
+import { renderComparison } from "./compare.js?v=2";
+import { renderHighlightedDiff, renderSkeletonRows } from "./ui.js?v=2";
 
 export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayground }) {
   const txtSys = document.getElementById("asst-sys-prompt");
@@ -67,31 +68,42 @@ export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayg
       });
       findingsBox.replaceChildren();
       (data.findings || []).forEach((f) => {
-        const card = document.createElement("div");
-        const color =
-          f.status === "present"
-            ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20"
-            : f.status === "missing"
-              ? "border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20"
-              : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950";
-        card.className = `rounded-lg border p-2.5 text-xs space-y-1 ${color}`;
+        const row = document.createElement("div");
+        row.className = "p-3 border-b border-[var(--ps-border)] last:border-b-0 space-y-1";
 
         const top = document.createElement("div");
-        top.className = "flex items-center justify-between font-bold";
-        top.textContent = f.title;
+        top.className = "flex items-center justify-between gap-2 text-[13px] font-semibold";
+
+        const titleWrap = document.createElement("span");
+        titleWrap.className = "flex items-center gap-2";
+        const dot = document.createElement("span");
+        dot.className = "inline-block w-2 h-2 rounded-full shrink-0";
+        dot.style.backgroundColor =
+          f.status === "present"
+            ? "var(--ps-success)"
+            : f.status === "missing"
+              ? "var(--ps-warning)"
+              : "var(--ps-text-faint)";
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = f.title;
+        titleWrap.append(dot, titleSpan);
 
         const badge = document.createElement("span");
-        badge.className = "font-mono text-[10px] uppercase";
+        badge.className =
+          f.status === "present"
+            ? "ps-badge ps-badge-success"
+            : f.status === "missing"
+              ? "ps-badge ps-badge-warn"
+              : "ps-badge";
         badge.textContent = f.status;
-        top.appendChild(badge);
+        top.append(titleWrap, badge);
 
         const detail = document.createElement("p");
-        detail.className = "text-slate-600 dark:text-slate-300";
+        detail.className = "text-[12px] text-[var(--ps-text-muted)] pl-4";
         detail.textContent = f.detail;
 
-        card.appendChild(top);
-        card.appendChild(detail);
-        findingsBox.appendChild(card);
+        row.append(top, detail);
+        findingsBox.appendChild(row);
       });
       structureNote.textContent = data.note || "";
     } catch (err) {
@@ -105,7 +117,7 @@ export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayg
       return;
     }
     btnRewrite.disabled = true;
-    btnRewrite.textContent = "Critiquing...";
+    btnRewrite.textContent = "Critiquing…";
     try {
       const { rewrite } = await requestRewrite({
         provider: selProvider.value,
@@ -141,7 +153,7 @@ export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayg
       });
 
       const diffs = [rewrite.system_diff, rewrite.user_diff].filter(Boolean).join("\n\n");
-      preDiff.textContent = diffs || "(No textual diff)";
+      renderHighlightedDiff(preDiff, diffs);
     } catch (err) {
       showBanner(`Model critique failed: ${err.message}`, "error");
     } finally {
@@ -165,7 +177,8 @@ export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayg
       return;
     }
     btnRunBoth.disabled = true;
-    btnRunBoth.textContent = "Running Both...";
+    btnRunBoth.textContent = "Running Both…";
+    renderSkeletonRows(compareBox, 4);
     try {
       const res = await runAndCompare({
         dataset_id: selDataset.value,
@@ -192,6 +205,7 @@ export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayg
           `Estimated cost $${res.estimate.estimated_max_cost_usd} exceeds limit $${res.estimate.max_cost_limit_usd}.`,
           "warn"
         );
+        compareBox.replaceChildren();
         return;
       }
       renderComparison(compareBox, res.comparison);

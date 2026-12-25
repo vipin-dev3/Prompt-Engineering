@@ -3,7 +3,8 @@
  * and explicit sample-size / McNemar significance warnings.
  */
 
-import { compareExistingRuns, getPrompt, listDatasets, listEvalRuns, listPrompts, runAndCompare } from "./api.js";
+import { compareExistingRuns, getPrompt, listDatasets, listEvalRuns, listPrompts, runAndCompare } from "./api.js?v=2";
+import { renderSkeletonRows } from "./ui.js?v=2";
 
 export function initCompare({ health, showBanner }) {
   const selDataset = document.getElementById("cmp-sel-dataset");
@@ -61,7 +62,6 @@ export function initCompare({ health, showBanner }) {
   if (selModelC) populateModelSelect(selModelC, 0);
 
   async function refresh() {
-    // Datasets
     selDataset.replaceChildren();
     try {
       const { datasets } = await listDatasets();
@@ -75,12 +75,11 @@ export function initCompare({ health, showBanner }) {
       // ignore
     }
 
-    // Prompt versions
     [selVersionA, selVersionB, selVersionC].filter(Boolean).forEach((sel) => sel.replaceChildren());
     if (selVersionC) {
       const noneOpt = document.createElement("option");
       noneOpt.value = "";
-      noneOpt.textContent = "-- None (compare 2) --";
+      noneOpt.textContent = "None (compare 2)";
       selVersionC.appendChild(noneOpt);
     }
     try {
@@ -116,12 +115,11 @@ export function initCompare({ health, showBanner }) {
       // ignore
     }
 
-    // Saved eval runs
     [selRunA, selRunB, selRunC].filter(Boolean).forEach((sel) => sel.replaceChildren());
     if (selRunC) {
       const noneRun = document.createElement("option");
       noneRun.value = "";
-      noneRun.textContent = "-- None (compare 2 runs) --";
+      noneRun.textContent = "None (compare 2 runs)";
       selRunC.appendChild(noneRun);
     }
     try {
@@ -129,7 +127,8 @@ export function initCompare({ health, showBanner }) {
       (runs || []).forEach((r, idx) => {
         const s = r.summary || {};
         const pr = s.overall_pass_rate != null ? `${(s.overall_pass_rate * 100).toFixed(1)}%` : "—";
-        const label = `${r.prompt_name} · ${r.model_id} · ${r.dataset_name || r.dataset_id} (${pr})`;
+        const dsLabel = r.dataset_name || "Deleted dataset";
+        const label = `${r.prompt_name} · ${r.model_id} · ${dsLabel} (${pr})`;
 
         const o1 = document.createElement("option");
         o1.value = r.id;
@@ -157,8 +156,10 @@ export function initCompare({ health, showBanner }) {
 
   async function executeCompare(payload) {
     btnRunCompare.disabled = true;
-    btnRunCompare.textContent = "Running Compare...";
+    btnRunCompare.textContent = "Running Compare…";
     if (confirmBox) confirmBox.classList.add("hidden");
+    renderSkeletonRows(resultsBox, 5);
+
     try {
       const res = await runAndCompare(payload);
       if (res.requires_confirmation) {
@@ -174,6 +175,7 @@ export function initCompare({ health, showBanner }) {
             "warn"
           );
         }
+        resultsBox.replaceChildren();
         return;
       }
       pendingComparePayload = null;
@@ -181,6 +183,7 @@ export function initCompare({ health, showBanner }) {
       await refresh();
     } catch (err) {
       showBanner(`Comparison failed: ${err.message}`, "error");
+      resultsBox.replaceChildren();
     } finally {
       btnRunCompare.disabled = false;
       btnRunCompare.textContent = "Run & Compare Targets";
@@ -193,7 +196,7 @@ export function initCompare({ health, showBanner }) {
       return;
     }
     if (!selVersionA.value || !selVersionB.value) {
-      showBanner("Save at least one prompt version in Playground before running a version/model comparison.", "warn");
+      showBanner("Save at least one prompt version in Playground before running a comparison.", "warn");
       return;
     }
     const targets = [
@@ -245,7 +248,6 @@ export function renderComparison(container, cmp) {
   container.replaceChildren();
   if (!cmp) return;
 
-  // Sample-size / significance warning banner
   const allWarnings = [];
   if (cmp.sample_too_small) {
     allWarnings.push(`Sample size is ${cmp.total_cases} cases (< 20). Differences may not generalize.`);
@@ -256,9 +258,9 @@ export function renderComparison(container, cmp) {
 
   if (allWarnings.length > 0) {
     const warnBox = document.createElement("div");
-    warnBox.className = "rounded-xl border border-amber-400 bg-amber-50 dark:bg-amber-950/50 p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1";
+    warnBox.className = "ps-alert ps-alert-warn space-y-1";
     const hdr = document.createElement("div");
-    hdr.className = "font-bold";
+    hdr.className = "font-semibold";
     hdr.textContent = "Statistical & Sample-Size Caveats";
     warnBox.appendChild(hdr);
     Array.from(new Set(allWarnings)).forEach((w) => {
@@ -269,16 +271,15 @@ export function renderComparison(container, cmp) {
     container.appendChild(warnBox);
   }
 
-  // Target summary cards
   const targetsGrid = document.createElement("div");
-  targetsGrid.className = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3";
+  targetsGrid.className = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3";
   (cmp.targets || []).forEach((t, idx) => {
     const s = t.summary || {};
     const card = document.createElement("div");
-    card.className = "rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs space-y-1";
+    card.className = "rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] p-3.5 text-[13px] space-y-1.5";
 
     const name = document.createElement("div");
-    name.className = "font-bold truncate";
+    name.className = "font-semibold truncate";
     name.textContent = `${idx === 0 ? "Baseline" : `Target ${idx}`}: ${t.label}`;
     card.appendChild(name);
 
@@ -287,7 +288,7 @@ export function renderComparison(container, cmp) {
     const lat = s.p50_latency_ms != null ? `${s.p50_latency_ms} ms` : "unknown";
 
     const stats = document.createElement("div");
-    stats.className = "font-mono text-[11px] text-slate-600 dark:text-slate-300 space-y-0.5";
+    stats.className = "ps-mono text-[12px] text-[var(--ps-text-muted)]";
     stats.textContent = `Pass: ${pr} · Score: ${s.mean_score ?? "—"} · p50: ${lat} · Cost: ${cost}`;
     card.appendChild(stats);
 
@@ -295,7 +296,7 @@ export function renderComparison(container, cmp) {
       const pw = (cmp.pairwise || []).find((p) => p.target_index === idx);
       if (pw) {
         const deltaEl = document.createElement("div");
-        deltaEl.className = "font-mono text-[11px] pt-1 font-semibold";
+        deltaEl.className = "ps-mono text-[12px] pt-1 font-medium";
         const deltaPct = pw.pass_rate_delta != null ? `${(pw.pass_rate_delta * 100).toFixed(1)}%` : "—";
         deltaEl.textContent = `Wins: +${pw.wins} · Regressions: -${pw.regressions} · Ties: ${pw.ties_pass + pw.ties_fail} · Δ Pass: ${deltaPct}`;
         card.appendChild(deltaEl);
@@ -306,40 +307,43 @@ export function renderComparison(container, cmp) {
   });
   container.appendChild(targetsGrid);
 
-  // Per-case matrix
   const matrixWrap = document.createElement("div");
-  matrixWrap.className = "space-y-2 max-h-[28rem] overflow-y-auto";
+  matrixWrap.className = "space-y-2.5 max-h-[28rem] overflow-y-auto pr-1";
 
   (cmp.cases || []).forEach((c) => {
     const row = document.createElement("div");
-    row.className = "rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5 text-xs space-y-2";
+    row.className = "rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] p-3 text-[13px] space-y-2";
 
     const top = document.createElement("div");
-    top.className = "font-mono text-[11px] text-slate-500";
-    top.textContent = `Case #${(c.case_index ?? 0) + 1} (${c.grader_type}) · Expected: ${typeof c.expected === "string" ? c.expected : JSON.stringify(c.expected)}`;
+    top.className = "ps-mono text-[12px] text-[var(--ps-text-muted)]";
+    const caseNum = c.case_index != null ? `#${c.case_index + 1}` : "#?";
+    const gType = c.grader_type || "grader";
+    const expStr = c.expected === null || c.expected === undefined ? "—" : (typeof c.expected === "string" ? c.expected : JSON.stringify(c.expected));
+    top.textContent = `Case ${caseNum} (${gType}) · Expected: ${expStr}`;
     row.appendChild(top);
 
     const cellsGrid = document.createElement("div");
-    cellsGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-2";
+    cellsGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-2.5";
 
     (c.cells || []).forEach((cell, cIdx) => {
       const box = document.createElement("div");
-      const badgeCls =
-        cell.outcome === "win"
-          ? "border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/30"
-          : cell.outcome === "regression"
-            ? "border-rose-400 bg-rose-50/40 dark:bg-rose-950/30"
-            : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900";
-      box.className = `rounded border p-2 space-y-1 ${badgeCls}`;
+      box.className = "rounded-lg border border-[var(--ps-border)] bg-[var(--ps-surface)] p-2.5 space-y-1";
+      if (cell.outcome === "win") {
+        box.style.borderLeftWidth = "3px";
+        box.style.borderLeftColor = "var(--ps-success)";
+      } else if (cell.outcome === "regression") {
+        box.style.borderLeftWidth = "3px";
+        box.style.borderLeftColor = "var(--ps-error)";
+      }
 
       const hdr = document.createElement("div");
-      hdr.className = "font-mono text-[11px] font-bold";
+      hdr.className = "ps-mono text-[12px] font-semibold";
       const targetName = cmp.targets[cIdx]?.label || `Target ${cIdx}`;
       hdr.textContent = `${targetName} · ${cell.outcome.toUpperCase()} (${(cell.pass_rate * 100).toFixed(0)}%)`;
       box.appendChild(hdr);
 
       const out = document.createElement("pre");
-      out.className = "font-mono text-[11px] whitespace-pre-wrap max-h-20 overflow-y-auto";
+      out.className = "ps-mono text-[12px] whitespace-pre-wrap max-h-24 overflow-y-auto text-[var(--ps-text-muted)]";
       out.textContent = cell.sample_output || cell.reason || "(empty)";
       box.appendChild(out);
 
