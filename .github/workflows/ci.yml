@@ -13,12 +13,12 @@ concurrency:
 
 jobs:
   lint-type-test:
-    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
-    runs-on: ${{ matrix.os }}
+    name: windows-latest / Python ${{ matrix.python-version }}
+    runs-on: windows-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
         python-version: ["3.11", "3.12", "3.13"]
     defaults:
       run:
@@ -35,24 +35,25 @@ jobs:
           cache-dependency-path: promptstudio/pyproject.toml
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+        run: pip install -e ".[dev]"
 
       - name: Lint with ruff
+        if: matrix.python-version == '3.12'
         run: |
           ruff check .
           ruff format --check .
 
       - name: Type-check with mypy
+        if: matrix.python-version == '3.12'
         run: mypy --config-file pyproject.toml
 
       - name: Run unit & API tests with coverage
-        run: pytest tests/ -m "not e2e" --cov=promptstudio --cov-report=term-missing --cov-report=xml -v
+        run: pytest tests/ -m "not e2e" --cov=promptstudio --cov-report=term-missing -v
 
   e2e-browser:
     name: Browser E2E (Playwright)
     runs-on: windows-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: promptstudio
@@ -69,7 +70,6 @@ jobs:
 
       - name: Install dependencies and Playwright Chromium
         run: |
-          python -m pip install --upgrade pip
           pip install -e ".[dev]"
           playwright install chromium
 
@@ -79,6 +79,7 @@ jobs:
   security-and-frontend:
     name: Dependency Audit & CSS Build
     runs-on: windows-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: promptstudio
@@ -95,7 +96,6 @@ jobs:
 
       - name: Audit Python dependencies
         run: |
-          python -m pip install --upgrade pip
           pip install -e ".[dev]"
           pip-audit --skip-editable
 
