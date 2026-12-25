@@ -9,8 +9,8 @@ import {
   renderPreview,
   runOptimizer,
   runOptimizerBoth,
-} from "./api.js?v=2";
-import { renderHighlightedDiff } from "./ui.js?v=2";
+} from "./api.js?v=3";
+import { renderHighlightedDiff } from "./ui.js?v=3";
 
 function formatCost(cost) {
   if (cost === null || cost === undefined) return "unknown";

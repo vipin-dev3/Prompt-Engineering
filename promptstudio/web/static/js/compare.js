@@ -3,8 +3,8 @@
  * and explicit sample-size / McNemar significance warnings.
  */
 
-import { compareExistingRuns, getPrompt, listDatasets, listEvalRuns, listPrompts, runAndCompare } from "./api.js?v=2";
-import { renderSkeletonRows } from "./ui.js?v=2";
+import { compareExistingRuns, getPrompt, listDatasets, listEvalRuns, listPrompts, runAndCompare } from "./api.js?v=3";
+import { renderSkeletonRows } from "./ui.js?v=3";
 
 export function initCompare({ health, showBanner }) {
   const selDataset = document.getElementById("cmp-sel-dataset");

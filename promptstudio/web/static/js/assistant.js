@@ -3,9 +3,9 @@
  * + Prompt Optimizer reuse + "Run Both on Your Dataset" (never auto-accepted).
  */
 
-import { checkStructure, listDatasets, requestRewrite, runAndCompare } from "./api.js?v=2";
-import { renderComparison } from "./compare.js?v=2";
-import { renderHighlightedDiff, renderSkeletonRows } from "./ui.js?v=2";
+import { checkStructure, listDatasets, requestRewrite, runAndCompare } from "./api.js?v=3";
+import { renderComparison } from "./compare.js?v=3";
+import { renderHighlightedDiff, renderSkeletonRows } from "./ui.js?v=3";
 
 export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayground }) {
   const txtSys = document.getElementById("asst-sys-prompt");

@@ -3,8 +3,8 @@
  * Security invariant: never insert model outputs, variables, or error text via innerHTML.
  */
 
-import { countTokens, diffPromptVersions, fetchHistory, getPrompt, listPrompts, renderPreview, savePromptVersion, streamPlaygroundRun } from "./api.js?v=2";
-import { renderHighlightedDiff, renderSkeletonRows } from "./ui.js?v=2";
+import { countTokens, diffPromptVersions, fetchHistory, getPrompt, listPrompts, renderPreview, savePromptVersion, streamPlaygroundRun } from "./api.js?v=3";
+import { renderHighlightedDiff, renderSkeletonRows } from "./ui.js?v=3";
 
 export function initPlayground({ health, showBanner }) {
   const txtSystem = document.getElementById("txt-system-prompt");

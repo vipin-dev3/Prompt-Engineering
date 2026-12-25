@@ -10,9 +10,9 @@ import {
   runCotLab,
   runFewShotLab,
   runSelfConsistencyLab,
-} from "./api.js?v=2";
-import { renderComparison } from "./compare.js?v=2";
-import { renderSkeletonRows } from "./ui.js?v=2";
+} from "./api.js?v=3";
+import { renderComparison } from "./compare.js?v=3";
+import { renderSkeletonRows } from "./ui.js?v=3";
 
 export function initLabs({ health, showBanner }) {
   const selProvider = document.getElementById("labs-sel-provider");

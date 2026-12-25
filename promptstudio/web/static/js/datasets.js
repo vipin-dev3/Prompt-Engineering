@@ -2,8 +2,8 @@
  * Datasets view: browse seeded/custom datasets, inspect structured cases, and import via modal.
  */
 
-import { deleteDataset, getDataset, importDataset, listDatasets } from "./api.js?v=2";
-import { renderSkeletonRows } from "./ui.js?v=2";
+import { deleteDataset, getDataset, importDataset, listDatasets } from "./api.js?v=3";
+import { renderSkeletonRows } from "./ui.js?v=3";
 
 export function initDatasets({ showBanner, onDatasetsChanged }) {
   const listEl = document.getElementById("datasets-list");
@@ -115,11 +115,11 @@ export function initDatasets({ showBanner, onDatasetsChanged }) {
         }
 
         const top = document.createElement("div");
-        top.className = "flex items-center justify-between gap-2";
+        top.className = "flex flex-wrap items-center justify-between gap-2 min-w-0";
 
         const title = document.createElement("button");
         title.type = "button";
-        title.className = "text-[13px] font-semibold text-left hover:underline bg-transparent border-0 p-0 text-[var(--ps-text)] cursor-pointer";
+        title.className = "min-h-[44px] sm:min-h-0 flex items-center text-[13px] font-semibold text-left hover:underline bg-transparent border-0 p-0 text-[var(--ps-text)] cursor-pointer truncate max-w-full";
         title.textContent = ds.name;
         title.addEventListener("click", () => {
           selectedId = ds.id;
@@ -143,7 +143,7 @@ export function initDatasets({ showBanner, onDatasetsChanged }) {
         if (!ds.is_seed) {
           const delBtn = document.createElement("button");
           delBtn.type = "button";
-          delBtn.className = "text-[12px] text-[var(--ps-error)] hover:underline bg-transparent border-0 p-0 cursor-pointer";
+          delBtn.className = "ps-btn ps-btn-danger ps-btn-sm mt-2";
           delBtn.textContent = "Delete dataset";
           delBtn.addEventListener("click", async (e) => {
             e.stopPropagation();

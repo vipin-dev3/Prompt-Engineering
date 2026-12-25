@@ -23,6 +23,10 @@ export function toggleTheme(toggleBtn) {
 function applyTheme(isDark, toggleBtn) {
   document.documentElement.classList.toggle("dark", isDark);
   localStorage.setItem(STORAGE_KEY, isDark ? "dark" : "light");
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute("content", isDark ? "#0B0D10" : "#F6F7F9");
+  }
   const nextLabel = isDark ? "Switch to light mode" : "Switch to dark mode";
   toggleBtn.setAttribute("aria-label", nextLabel);
   toggleBtn.setAttribute("title", nextLabel);

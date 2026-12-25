@@ -2,14 +2,15 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0D10" />
   <meta name="description" content="PromptStudio — local prompt engineering workbench for rewriting, evaluating, comparing, and hardening LLM prompts." />
   <title>PromptStudio — Prompt Engineering Workbench</title>
   <link rel="preload" href="/static/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/static/fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/static/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/static/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/static/css/app.css?v=2" />
+  <link rel="stylesheet" href="/static/css/app.css?v=3" />
 </head>
 <body class="antialiased selection:bg-[var(--ps-accent)] selection:text-[var(--ps-accent-text)]">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 ps-btn ps-btn-primary">
@@ -29,9 +30,14 @@
           </span>
           <span class="ps-hide-collapsed">PromptStudio</span>
         </div>
-        <button type="button" id="btn-sidebar-toggle" class="ps-icon-btn" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
-        </button>
+        <div class="flex items-center gap-1">
+          <button type="button" id="btn-sidebar-toggle" class="ps-icon-btn ps-desktop-only" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+          </button>
+          <button type="button" id="btn-drawer-close" class="ps-icon-btn ps-drawer-close-mobile" aria-label="Close navigation menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
       </div>
 
       <button type="button" id="btn-cmd-palette" class="ps-cmd-trigger" aria-label="Open command palette (Ctrl+K)">
@@ -188,9 +194,9 @@
 
             <div class="ps-panel-foot">
               <div id="opt-lbl-status" class="text-[13px] ps-mono text-[var(--ps-text-muted)]">Ready</div>
-              <button type="button" id="opt-btn-run" class="ps-btn ps-btn-primary">
+              <button type="button" id="opt-btn-run" class="ps-btn ps-btn-primary w-full sm:w-auto">
                 <span>Optimize &amp; Verify Prompt</span>
-                <span class="ps-mono text-[11px]">Ctrl+↵</span>
+                <span class="ps-mono text-[11px] ps-desktop-only">Ctrl+↵</span>
               </button>
             </div>
           </div>
@@ -230,8 +236,8 @@
               <div class="font-semibold">Clarifying Question (Conflict / Gap Detected)</div>
               <p id="opt-question-text" class="text-[var(--ps-text)]"></p>
               <div class="flex flex-wrap gap-2 pt-1">
-                <input id="opt-inp-conflict-answer" type="text" placeholder="Answer here to resolve and re-optimize…" aria-label="Clarifying question answer" class="ps-input flex-1 min-w-[200px]" />
-                <button type="button" id="opt-btn-reoptimize" class="ps-btn ps-btn-primary">
+                <input id="opt-inp-conflict-answer" type="text" autocomplete="off" enterkeyhint="send" placeholder="Answer here to resolve and re-optimize…" aria-label="Clarifying question answer" class="ps-input flex-1 min-w-[200px]" />
+                <button type="button" id="opt-btn-reoptimize" class="ps-btn ps-btn-primary w-full sm:w-auto">
                   Re-Optimize With Answer
                 </button>
               </div>
@@ -276,6 +282,7 @@
               <div class="ps-panel">
                 <div class="ps-panel-head">
                   <h3 class="ps-panel-title text-[var(--ps-text-muted)]">Original</h3>
+                  <button type="button" class="ps-btn ps-btn-ghost ps-btn-sm" data-wrap-target="opt-pre-original" aria-pressed="true">Wrap</button>
                 </div>
                 <div class="ps-panel-body">
                   <pre id="opt-pre-original" class="ps-code-box max-h-72"></pre>
@@ -285,7 +292,8 @@
               <div class="ps-panel">
                 <div class="ps-panel-head">
                   <h3 class="ps-panel-title">Optimized</h3>
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" class="ps-btn ps-btn-ghost ps-btn-sm" data-wrap-target="opt-pre-rewrite" aria-pressed="true">Wrap</button>
                     <button type="button" id="opt-btn-copy" class="ps-btn ps-btn-ghost ps-btn-sm">Copy</button>
                     <button type="button" id="opt-btn-send-playground" class="ps-btn ps-btn-secondary ps-btn-sm">Open in Playground</button>
                   </div>
@@ -369,9 +377,9 @@
               <h1 class="ps-title">Playground</h1>
               <p class="ps-lead">Stream real completions, measure tokens and cost, and save immutable versions.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" id="btn-count-tokens" class="ps-btn ps-btn-ghost">Count Input Tokens</button>
-              <button type="button" id="btn-run-stream" class="ps-btn ps-btn-primary">Run Prompt</button>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button type="button" id="btn-count-tokens" class="ps-btn ps-btn-ghost flex-1 sm:flex-initial">Count Input Tokens</button>
+              <button type="button" id="btn-run-stream" class="ps-btn ps-btn-primary flex-1 sm:flex-initial">Run Prompt</button>
             </div>
           </div>
 
@@ -381,7 +389,7 @@
               <div class="ps-panel">
                 <div class="ps-panel-head">
                   <h2 class="ps-panel-title">Prompt Editor</h2>
-                  <label class="inline-flex items-center gap-2 text-[13px] text-[var(--ps-text-muted)] cursor-pointer select-none">
+                  <label class="ps-check-label inline-flex items-center gap-2 text-[13px] text-[var(--ps-text-muted)] cursor-pointer select-none">
                     <input type="checkbox" id="chk-escape-delimiters" checked class="rounded" />
                     <span>Escape XML closing tags</span>
                   </label>
@@ -444,8 +452,8 @@
                 </div>
                 <div class="ps-panel-body space-y-3">
                   <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                    <input id="inp-save-prompt-name" type="text" placeholder="Prompt name (e.g. sarcasm-v1)" aria-label="Prompt name" class="ps-input sm:col-span-4 font-mono" />
-                    <input id="inp-save-version-notes" type="text" placeholder="Version notes (optional)" aria-label="Version notes" class="ps-input sm:col-span-5" />
+                    <input id="inp-save-prompt-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Prompt name (e.g. sarcasm-v1)" aria-label="Prompt name" class="ps-input sm:col-span-4 font-mono" />
+                    <input id="inp-save-version-notes" type="text" autocomplete="off" placeholder="Version notes (optional)" aria-label="Version notes" class="ps-input sm:col-span-5" />
                     <button type="button" id="btn-save-version" class="ps-btn ps-btn-secondary sm:col-span-3">
                       Save New Version
                     </button>
@@ -497,14 +505,14 @@
                     <span>Sampling &amp; Thinking Parameters</span>
                     <span class="text-[12px] text-[var(--ps-text-faint)]">Optional</span>
                   </summary>
-                  <div class="px-4 pb-4 grid grid-cols-3 gap-2">
+                  <div class="px-4 pb-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label for="inp-temperature" class="ps-label">Temp</label>
-                      <input id="inp-temperature" type="number" min="0" max="2" step="0.1" placeholder="default" class="ps-input font-mono" />
+                      <input id="inp-temperature" type="number" inputmode="decimal" autocomplete="off" min="0" max="2" step="0.1" placeholder="default" class="ps-input font-mono" />
                     </div>
                     <div>
                       <label for="inp-max-tokens" class="ps-label">Max tokens</label>
-                      <input id="inp-max-tokens" type="number" min="1" max="65536" step="64" placeholder="default" class="ps-input font-mono" />
+                      <input id="inp-max-tokens" type="number" inputmode="numeric" autocomplete="off" min="1" max="65536" step="64" placeholder="default" class="ps-input font-mono" />
                     </div>
                     <div>
                       <label for="sel-thinking" class="ps-label">Thinking</label>
@@ -524,8 +532,9 @@
               <div class="ps-panel">
                 <div class="ps-panel-head">
                   <h2 class="ps-panel-title">Model Output</h2>
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <span id="lbl-run-state" class="ps-badge">Idle</span>
+                    <button type="button" class="ps-btn ps-btn-ghost ps-btn-sm" data-wrap-target="pre-model-output" aria-pressed="true">Wrap</button>
                     <button type="button" id="btn-copy-output" class="hidden ps-btn ps-btn-ghost ps-btn-sm">Copy</button>
                   </div>
                 </div>
@@ -585,14 +594,14 @@
               <h1 class="ps-title">Datasets</h1>
               <p class="ps-lead">Inspect verified test cases or import custom CSV/JSONL suites.</p>
             </div>
-            <div class="flex items-center gap-2">
-              <button type="button" id="btn-refresh-datasets" class="ps-btn ps-btn-ghost">Refresh</button>
-              <button type="button" id="btn-open-import-modal" class="ps-btn ps-btn-primary">Import Dataset</button>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button type="button" id="btn-refresh-datasets" class="ps-btn ps-btn-ghost flex-1 sm:flex-initial">Refresh</button>
+              <button type="button" id="btn-open-import-modal" class="ps-btn ps-btn-primary flex-1 sm:flex-initial">Import Dataset</button>
             </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div class="lg:col-span-4 space-y-2" id="datasets-list"></div>
+            <div class="lg:col-span-4 ps-scroll-rail" id="datasets-list"></div>
             <div class="lg:col-span-8 ps-panel p-4" id="dataset-detail">
               <div class="ps-empty">
                 <p class="text-[13px] text-[var(--ps-text-muted)]">Select a dataset on the left to inspect its test cases and reference answers.</p>
@@ -609,7 +618,7 @@
               <h1 class="ps-title">Evaluations</h1>
               <p class="ps-lead">Run prompts across full datasets with deterministic and LLM-judge graders.</p>
             </div>
-            <button type="button" id="btn-run-eval" class="ps-btn ps-btn-primary">Run Evaluation</button>
+            <button type="button" id="btn-run-eval" class="ps-btn ps-btn-primary w-full sm:w-auto">Run Evaluation</button>
           </div>
 
           <div class="ps-panel">
@@ -634,7 +643,7 @@
               </div>
               <div>
                 <label for="eval-inp-repeats" class="ps-label">Repeats / Case</label>
-                <input id="eval-inp-repeats" type="number" min="1" max="20" value="1" class="ps-input font-mono" />
+                <input id="eval-inp-repeats" type="number" inputmode="numeric" autocomplete="off" min="1" max="20" value="1" class="ps-input font-mono" />
               </div>
             </div>
 
@@ -670,7 +679,7 @@
               <h1 class="ps-title">Compare</h1>
               <p class="ps-lead">Benchmark versions or models side by side with McNemar exact p-values and sample-size caveats.</p>
             </div>
-            <button type="button" id="btn-run-compare" class="ps-btn ps-btn-primary">Run &amp; Compare Targets</button>
+            <button type="button" id="btn-run-compare" class="ps-btn ps-btn-primary w-full sm:w-auto">Run &amp; Compare Targets</button>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -686,7 +695,7 @@
                   </div>
                   <div>
                     <label for="cmp-inp-repeats" class="ps-label">Repeats</label>
-                    <input id="cmp-inp-repeats" type="number" min="1" max="10" value="1" class="ps-input font-mono" />
+                    <input id="cmp-inp-repeats" type="number" inputmode="numeric" autocomplete="off" min="1" max="10" value="1" class="ps-input font-mono" />
                   </div>
                 </div>
 
@@ -797,10 +806,10 @@
                   </div>
                   <div class="sm:col-span-2">
                     <label for="lab-fs-limit" class="ps-label">Case limit</label>
-                    <input id="lab-fs-limit" type="number" min="1" max="50" value="10" class="ps-input font-mono" />
+                    <input id="lab-fs-limit" type="number" inputmode="numeric" autocomplete="off" min="1" max="50" value="10" class="ps-input font-mono" />
                   </div>
-                  <div class="sm:col-span-3 pb-2">
-                    <label class="inline-flex items-center gap-2 text-[13px] text-[var(--ps-text-muted)]"><input id="lab-fs-reverse" type="checkbox" checked /> Include reversed order</label>
+                  <div class="sm:col-span-3 sm:pb-2">
+                    <label class="ps-check-label inline-flex items-center gap-2 text-[13px] text-[var(--ps-text-muted)] cursor-pointer"><input id="lab-fs-reverse" type="checkbox" checked /> Include reversed order</label>
                   </div>
                   <div class="sm:col-span-2">
                     <button type="button" id="btn-lab-run-fewshot" class="ps-btn ps-btn-primary w-full">Run Lab</button>
@@ -822,7 +831,7 @@
                   </div>
                   <div class="sm:col-span-3">
                     <label for="lab-cot-limit" class="ps-label">Case limit</label>
-                    <input id="lab-cot-limit" type="number" min="1" max="50" value="10" class="ps-input font-mono" />
+                    <input id="lab-cot-limit" type="number" inputmode="numeric" autocomplete="off" min="1" max="50" value="10" class="ps-input font-mono" />
                   </div>
                   <div class="sm:col-span-3">
                     <button type="button" id="btn-lab-run-cot" class="ps-btn ps-btn-primary w-full">Run CoT Lab</button>
@@ -844,15 +853,15 @@
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                   <div class="sm:col-span-3">
                     <label for="lab-sc-samples" class="ps-label">Samples (N)</label>
-                    <input id="lab-sc-samples" type="number" min="2" max="10" value="5" class="ps-input font-mono" />
+                    <input id="lab-sc-samples" type="number" inputmode="numeric" autocomplete="off" min="2" max="10" value="5" class="ps-input font-mono" />
                   </div>
                   <div class="sm:col-span-3">
                     <label for="lab-sc-temp" class="ps-label">Temperature</label>
-                    <input id="lab-sc-temp" type="number" min="0.1" max="2" step="0.1" value="0.7" class="ps-input font-mono" />
+                    <input id="lab-sc-temp" type="number" inputmode="decimal" autocomplete="off" min="0.1" max="2" step="0.1" value="0.7" class="ps-input font-mono" />
                   </div>
                   <div class="sm:col-span-3">
                     <label for="lab-sc-expected" class="ps-label">Expected (optional)</label>
-                    <input id="lab-sc-expected" type="text" value="285" class="ps-input font-mono" />
+                    <input id="lab-sc-expected" type="text" autocomplete="off" value="285" class="ps-input font-mono" />
                   </div>
                   <div class="sm:col-span-3">
                     <button type="button" id="btn-lab-run-sc" class="ps-btn ps-btn-primary w-full">Run N Samples</button>
@@ -901,9 +910,9 @@
               <h1 class="ps-title">Assistant</h1>
               <p class="ps-lead">Inspect static structure findings without arbitrary scores, propose a verified Optimizer rewrite, and benchmark both on a dataset.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" id="btn-asst-load-draft" class="ps-btn ps-btn-ghost">Load Playground Draft</button>
-              <button type="button" id="btn-asst-rewrite" class="ps-btn ps-btn-primary">Critique &amp; Propose Rewrite</button>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button type="button" id="btn-asst-load-draft" class="ps-btn ps-btn-ghost flex-1 sm:flex-initial">Load Playground Draft</button>
+              <button type="button" id="btn-asst-rewrite" class="ps-btn ps-btn-primary flex-1 sm:flex-initial">Critique &amp; Propose Rewrite</button>
             </div>
           </div>
 
@@ -921,7 +930,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                   <div class="sm:col-span-6">
                     <label for="asst-goal" class="ps-label">Optimization Goal (optional)</label>
-                    <input id="asst-goal" type="text" placeholder="e.g. Strict JSON output with null handling" class="ps-input" />
+                    <input id="asst-goal" type="text" autocomplete="off" enterkeyhint="done" placeholder="e.g. Strict JSON output with null handling" class="ps-input" />
                   </div>
                   <div class="sm:col-span-3">
                     <label for="asst-sel-provider" class="ps-label">Provider</label>
@@ -980,7 +989,7 @@
               <h1 class="ps-title">Injection Lab</h1>
               <p class="ps-lead">Test weak heuristic pattern scanning, XML delimiter escaping, and a real 5-attack adversarial suite.</p>
             </div>
-            <button type="button" id="btn-inj-run-suite" class="ps-btn ps-btn-danger">Run 5-Attack Suite</button>
+            <button type="button" id="btn-inj-run-suite" class="ps-btn ps-btn-danger w-full sm:w-auto">Run 5-Attack Suite</button>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1025,7 +1034,7 @@
                     <select id="inj-sel-model" class="ps-select font-mono"></select>
                   </div>
                 </div>
-                <label class="inline-flex items-center gap-2 text-[13px] text-[var(--ps-text-muted)]">
+                <label class="ps-check-label inline-flex items-center gap-2 text-[13px] text-[var(--ps-text-muted)] cursor-pointer">
                   <input id="inj-chk-escape" type="checkbox" checked /> Escape closing tags
                 </label>
                 <div id="inj-suite-summary" class="hidden ps-alert ps-alert-info ps-mono text-[12px]"></div>
@@ -1047,14 +1056,15 @@
               <h1 class="ps-title">Templates</h1>
               <p class="ps-lead">Curated YAML blueprints rendered in a single pass with automatic closing-tag escaping.</p>
             </div>
-            <button type="button" id="btn-tpl-load-playground" class="ps-btn ps-btn-primary">Load into Playground</button>
+            <button type="button" id="btn-tpl-load-playground" class="ps-btn ps-btn-primary w-full sm:w-auto">Load into Playground</button>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div class="lg:col-span-4 space-y-2" id="tpl-catalog-list"></div>
+            <div class="lg:col-span-4 ps-scroll-rail" id="tpl-catalog-list"></div>
             <div class="lg:col-span-8 ps-panel">
               <div class="ps-panel-head">
                 <h2 id="tpl-active-title" class="ps-panel-title">Template Preview</h2>
+                <button type="button" class="ps-btn ps-btn-ghost ps-btn-sm" data-wrap-target="tpl-rendered-user" aria-pressed="true">Wrap</button>
               </div>
               <div class="ps-panel-body space-y-4">
                 <div id="tpl-vars-box" class="space-y-3"></div>
@@ -1081,17 +1091,41 @@
               <h1 class="ps-title">Run History</h1>
               <p class="ps-lead">Recorded Playground completions with measured token usage, latency, and cost.</p>
             </div>
-            <button type="button" id="btn-refresh-history" class="ps-btn ps-btn-ghost">Refresh</button>
+            <button type="button" id="btn-refresh-history" class="ps-btn ps-btn-ghost w-full sm:w-auto">Refresh</button>
           </div>
           <div id="history-list" class="ps-list-table"></div>
         </section>
       </main>
     </div>
+    <!-- Compact Mobile Bottom Tab Bar (< 768px) -->
+    <nav id="mobile-bottom-nav" class="ps-mobile-tabbar" aria-label="Quick mobile navigation">
+      <button type="button" data-mobile-nav="optimizer" class="ps-mobile-tab is-active" aria-label="Optimize">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9z"></path></svg>
+        <span>Optimize</span>
+      </button>
+      <button type="button" data-mobile-nav="playground" class="ps-mobile-tab" aria-label="Playground">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        <span>Play</span>
+      </button>
+      <button type="button" data-mobile-nav="evals" class="ps-mobile-tab" aria-label="Evaluations">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+        <span>Evals</span>
+      </button>
+      <button type="button" data-mobile-nav="compare" class="ps-mobile-tab" aria-label="Compare">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+        <span>Compare</span>
+      </button>
+      <button type="button" id="btn-mobile-more" class="ps-mobile-tab" aria-label="All sections menu" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
+        <span>More</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- Import Dataset Modal Dialog -->
+  <!-- Import Dataset Modal Dialog (Bottom sheet on mobile) -->
   <div id="ds-import-modal" class="ps-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ds-import-title">
     <div class="ps-dialog">
+      <div class="ps-sheet-handle" aria-hidden="true"></div>
       <div class="ps-panel-head">
         <h2 id="ds-import-title" class="ps-panel-title">Import CSV / JSONL Dataset</h2>
         <button type="button" id="btn-close-import-modal" class="ps-icon-btn" aria-label="Close modal">×</button>
@@ -1100,7 +1134,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="inp-import-ds-name" class="ps-label">Dataset Name</label>
-            <input id="inp-import-ds-name" type="text" placeholder="e.g. support-routing" class="ps-input font-mono" />
+            <input id="inp-import-ds-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. support-routing" class="ps-input font-mono" />
           </div>
           <div>
             <label for="sel-import-ds-format" class="ps-label">Format</label>
@@ -1122,7 +1156,7 @@
       </div>
       <div class="ps-panel-foot">
         <span class="text-[12px] text-[var(--ps-text-muted)]">Stored locally in SQLite</span>
-        <button type="button" id="btn-import-dataset" class="ps-btn ps-btn-primary">Import Dataset</button>
+        <button type="button" id="btn-import-dataset" class="ps-btn ps-btn-primary w-full sm:w-auto">Import Dataset</button>
       </div>
     </div>
   </div>
@@ -1130,17 +1164,18 @@
   <!-- Command Palette Dialog (Ctrl/Cmd+K) -->
   <div id="cmd-palette-dialog" class="ps-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Command palette">
     <div class="ps-dialog">
+      <div class="ps-sheet-handle" aria-hidden="true"></div>
       <div class="ps-panel-head">
-        <input id="cmd-palette-input" type="text" placeholder="Jump to view or run action…" aria-label="Search commands" class="w-full bg-transparent border-0 text-[14px] text-[var(--ps-text)] focus:outline-none" />
-        <button type="button" id="btn-cmd-close" class="ps-kbd cursor-pointer">Esc</button>
+        <input id="cmd-palette-input" type="text" autocomplete="off" enterkeyhint="search" placeholder="Jump to view or run action…" aria-label="Search commands" class="w-full bg-transparent border-0 text-[16px] sm:text-[14px] text-[var(--ps-text)] focus:outline-none" />
+        <button type="button" id="btn-cmd-close" class="ps-btn ps-btn-ghost ps-btn-sm">Esc</button>
       </div>
-      <div id="cmd-palette-list" class="p-2 max-h-80 overflow-y-auto space-y-0.5"></div>
+      <div id="cmd-palette-list" class="p-2 max-h-80 overflow-y-auto space-y-1"></div>
     </div>
   </div>
 
   <!-- Toast Notifications -->
   <div id="ps-toast-stack" class="ps-toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="/static/js/main.js?v=2"></script>
+  <script type="module" src="/static/js/main.js?v=3"></script>
 </body>
 </html>

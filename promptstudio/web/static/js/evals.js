@@ -3,8 +3,8 @@
  * handle cost-limit confirmations, and inspect every raw output & grader reason.
  */
 
-import { getEvalRun, getPrompt, listDatasets, listEvalRuns, listPrompts, runEvaluation } from "./api.js?v=2";
-import { renderSkeletonRows } from "./ui.js?v=2";
+import { getEvalRun, getPrompt, listDatasets, listEvalRuns, listPrompts, runEvaluation } from "./api.js?v=3";
+import { renderSkeletonRows } from "./ui.js?v=3";
 
 function formatDatasetLabel(run) {
   return run.dataset_name || "Deleted custom dataset";

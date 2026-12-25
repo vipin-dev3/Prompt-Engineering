@@ -146,27 +146,51 @@ def test_write_run_evaluate_compare_e2e(tmp_path: Path):
             page.wait_for_selector("#view-playground:not(.hidden)")
             page.click("button[data-nav='optimizer']")
 
-            # Mobile viewport check (375px drawer navigation + zero horizontal overflow across views)
-            page.set_viewport_size({"width": 375, "height": 812})
-            for nav_name in (
-                "optimizer",
-                "playground",
-                "datasets",
-                "evals",
-                "compare",
-                "labs",
-                "assistant",
-                "injection",
-                "templates",
-            ):
-                page.click("#btn-mobile-drawer")
-                page.wait_for_selector("#app-sidebar.is-drawer-open")
-                page.click(f"button[data-nav='{nav_name}']")
-                overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
-                assert overflow is False, f"Horizontal overflow detected on mobile view: {nav_name}"
+            # Multi-viewport responsive check (360x800, 390x844, 768x1024) + bottom tabbar + touch sizing
+            for vw, vh in ((360, 800), (390, 844), (768, 1024)):
+                page.set_viewport_size({"width": vw, "height": vh})
+                if vw < 768:
+                    # Verify mobile bottom tabbar navigation and active indicator
+                    assert page.locator("#mobile-bottom-nav").is_visible()
+                    page.click("button[data-mobile-nav='playground']")
+                    assert page.locator("#view-playground").is_visible()
+                    # Verify wrap toggle on Model Output code box
+                    wrap_btn = page.locator("button[data-wrap-target='pre-model-output']")
+                    wrap_btn.click()
+                    assert wrap_btn.get_attribute("aria-pressed") == "false"
+                    wrap_btn.click()
+                    assert wrap_btn.get_attribute("aria-pressed") == "true"
+                    # Verify mobile touch target height >= 44px and input font-size >= 16px
+                    run_box = page.locator("#btn-run-stream").bounding_box()
+                    assert run_box is not None and run_box["height"] >= 44, (
+                        f"Touch target height {run_box} < 44px at {vw}px"
+                    )
+                    inp_fs = page.evaluate(
+                        "() => parseFloat(getComputedStyle(document.getElementById('inp-save-prompt-name')).fontSize)"
+                    )
+                    assert inp_fs >= 16, f"Input font-size {inp_fs}px < 16px at {vw}px"
+
+                for nav_name in (
+                    "optimizer",
+                    "playground",
+                    "datasets",
+                    "evals",
+                    "compare",
+                    "labs",
+                    "assistant",
+                    "injection",
+                    "templates",
+                    "history",
+                ):
+                    if vw < 768:
+                        page.click("#btn-mobile-drawer")
+                        page.wait_for_selector("#app-sidebar.is-drawer-open")
+                    page.click(f"button[data-nav='{nav_name}']")
+                    overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+                    assert overflow is False, f"Horizontal overflow detected on {vw}x{vh} view: {nav_name}"
 
             # Reset to desktop and test keyboard tablist navigation
-            page.set_viewport_size({"width": 1280, "height": 840})
+            page.set_viewport_size({"width": 1440, "height": 900})
             opt_tab = page.locator("button[data-nav='optimizer']")
             opt_tab.focus()
             page.keyboard.press("ArrowRight")

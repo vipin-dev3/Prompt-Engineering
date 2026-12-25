@@ -3,8 +3,8 @@
  * + real-model adversarial attack suite.
  */
 
-import { runInjectionSuite, scanInjectionInput } from "./api.js?v=2";
-import { renderSkeletonRows } from "./ui.js?v=2";
+import { runInjectionSuite, scanInjectionInput } from "./api.js?v=3";
+import { renderSkeletonRows } from "./ui.js?v=3";
 
 export function initInjectionLab({ health, showBanner, getDraftPrompt }) {
   const txtUntrusted = document.getElementById("inj-untrusted-input");

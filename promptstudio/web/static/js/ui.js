@@ -72,3 +72,16 @@ export function showToast(message, level = "info") {
     if (toast.isConnected) toast.remove();
   }, 4200);
 }
+
+export function initCodeWrapToggles() {
+  document.querySelectorAll("[data-wrap-target]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.getAttribute("data-wrap-target");
+      const target = targetId ? document.getElementById(targetId) : null;
+      if (!target) return;
+      const nowrap = target.classList.toggle("is-nowrap");
+      btn.setAttribute("aria-pressed", String(!nowrap));
+      btn.textContent = nowrap ? "Scroll" : "Wrap";
+    });
+  });
+}

@@ -2,7 +2,7 @@
  * Templates view: YAML catalog with single-pass escaped variable rendering.
  */
 
-import { listTemplates, renderTemplate } from "./api.js?v=2";
+import { listTemplates, renderTemplate } from "./api.js?v=3";
 
 export function initTemplatesView({ showBanner, applyToPlayground, switchToPlayground }) {
   const listEl = document.getElementById("tpl-catalog-list");

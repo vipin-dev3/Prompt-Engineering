@@ -2,10 +2,10 @@
  * PromptStudio frontend bootstrap: sidebar, mobile drawer, Ctrl/Cmd+K palette, and views.
  */
 
-import { fetchHealth } from "./api.js?v=2";
-import { initOptimizer } from "./optimizer.js?v=2";
-import { initTheme, toggleTheme } from "./theme.js?v=2";
-import { showToast } from "./ui.js?v=2";
+import { fetchHealth } from "./api.js?v=3";
+import { initOptimizer } from "./optimizer.js?v=3";
+import { initTheme, toggleTheme } from "./theme.js?v=3";
+import { initCodeWrapToggles, showToast } from "./ui.js?v=3";
 
 function createBannerController() {
   const banner = document.getElementById("banner-status");
@@ -34,6 +34,8 @@ function initSidebarAndDrawer() {
   const sidebar = document.getElementById("app-sidebar");
   const btnCollapse = document.getElementById("btn-sidebar-toggle");
   const btnDrawer = document.getElementById("btn-mobile-drawer");
+  const btnDrawerClose = document.getElementById("btn-drawer-close");
+  const btnMobileMore = document.getElementById("btn-mobile-more");
   const backdrop = document.getElementById("mobile-drawer-backdrop");
 
   const collapsedSaved = localStorage.getItem("promptstudio_sidebar_collapsed") === "true";
@@ -52,12 +54,14 @@ function initSidebarAndDrawer() {
     sidebar.classList.add("is-drawer-open");
     backdrop.classList.add("is-open");
     btnDrawer.setAttribute("aria-expanded", "true");
+    if (btnMobileMore) btnMobileMore.setAttribute("aria-expanded", "true");
   }
 
   function closeDrawer() {
     sidebar.classList.remove("is-drawer-open");
     backdrop.classList.remove("is-open");
     btnDrawer.setAttribute("aria-expanded", "false");
+    if (btnMobileMore) btnMobileMore.setAttribute("aria-expanded", "false");
   }
 
   btnCollapse.addEventListener("click", toggleCollapse);
@@ -65,13 +69,37 @@ function initSidebarAndDrawer() {
     if (sidebar.classList.contains("is-drawer-open")) closeDrawer();
     else openDrawer();
   });
+  if (btnDrawerClose) btnDrawerClose.addEventListener("click", closeDrawer);
+  if (btnMobileMore) {
+    btnMobileMore.addEventListener("click", () => {
+      if (sidebar.classList.contains("is-drawer-open")) closeDrawer();
+      else openDrawer();
+    });
+  }
   backdrop.addEventListener("click", closeDrawer);
 
   return { toggleCollapse, closeDrawer };
 }
 
+function initMobileKeyboardGuard() {
+  const isField = (el) => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
+  document.addEventListener("focusin", (e) => {
+    if (window.innerWidth < 768 && isField(e.target)) {
+      document.body.classList.add("ps-keyboard-open");
+    }
+  });
+  document.addEventListener("focusout", () => {
+    window.setTimeout(() => {
+      if (!isField(document.activeElement)) {
+        document.body.classList.remove("ps-keyboard-open");
+      }
+    }, 60);
+  });
+}
+
 function initNavigation(hooks, { closeDrawer }) {
   const navButtons = document.querySelectorAll(".nav-tab");
+  const mobileTabButtons = document.querySelectorAll("[data-mobile-nav]");
   const mainContent = document.getElementById("main-content");
   const views = {
     optimizer: document.getElementById("view-optimizer"),
@@ -93,6 +121,12 @@ function initNavigation(hooks, { closeDrawer }) {
       b.setAttribute("aria-selected", String(active));
       b.setAttribute("tabindex", active ? "0" : "-1");
     });
+    mobileTabButtons.forEach((b) => {
+      const active = b.dataset.mobileNav === target;
+      b.classList.toggle("is-active", active);
+      if (active) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
     Object.entries(views).forEach(([key, section]) => {
       section.classList.toggle("hidden", key !== target);
     });
@@ -107,6 +141,10 @@ function initNavigation(hooks, { closeDrawer }) {
       hooks.ensure(target).then((mod) => mod && mod.refresh && mod.refresh());
     }
   }
+
+  mobileTabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => activateTab(btn.dataset.mobileNav));
+  });
 
   const tabsArr = Array.from(navButtons);
   tabsArr.forEach((btn, idx) => {
@@ -243,6 +281,8 @@ function initCommandPalette({ activateTab, toggleSidebar, themeBtn }) {
 document.addEventListener("DOMContentLoaded", async () => {
   const themeBtn = document.getElementById("btn-theme-toggle");
   initTheme(themeBtn);
+  initCodeWrapToggles();
+  initMobileKeyboardGuard();
   const showBanner = createBannerController();
   const { toggleCollapse, closeDrawer } = initSidebarAndDrawer();
   const hooks = {};
@@ -305,13 +345,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (loaders[name]) return loaders[name];
       const map = {
         playground: async () => {
-          const mod = await import("./playground.js?v=2");
+          const mod = await import("./playground.js?v=3");
           instances.playground = mod.initPlayground({ health, showBanner });
           instances._playgroundMod = mod;
           return instances.playground;
         },
         datasets: async () => {
-          const mod = await import("./datasets.js?v=2");
+          const mod = await import("./datasets.js?v=3");
           instances.datasets = mod.initDatasets({
             showBanner,
             onDatasetsChanged: () => instances.evals && instances.evals.refresh(),
@@ -319,7 +359,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return instances.datasets;
         },
         evals: async () => {
-          const mod = await import("./evals.js?v=2");
+          const mod = await import("./evals.js?v=3");
           instances.evals = mod.initEvals({
             health,
             showBanner,
@@ -328,17 +368,17 @@ document.addEventListener("DOMContentLoaded", async () => {
           return instances.evals;
         },
         compare: async () => {
-          const mod = await import("./compare.js?v=2");
+          const mod = await import("./compare.js?v=3");
           instances.compare = mod.initCompare({ health, showBanner });
           return instances.compare;
         },
         labs: async () => {
-          const mod = await import("./labs.js?v=2");
+          const mod = await import("./labs.js?v=3");
           instances.labs = mod.initLabs({ health, showBanner });
           return instances.labs;
         },
         assistant: async () => {
-          const mod = await import("./assistant.js?v=2");
+          const mod = await import("./assistant.js?v=3");
           instances.assistant = mod.initAssistant({
             health,
             showBanner,
@@ -348,7 +388,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return instances.assistant;
         },
         injection: async () => {
-          const mod = await import("./injection.js?v=2");
+          const mod = await import("./injection.js?v=3");
           instances.injection = mod.initInjectionLab({
             health,
             showBanner,
@@ -357,7 +397,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return instances.injection;
         },
         templates: async () => {
-          const mod = await import("./templates_view.js?v=2");
+          const mod = await import("./templates_view.js?v=3");
           instances.templates = mod.initTemplatesView({
             showBanner,
             applyToPlayground,
