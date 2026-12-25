@@ -1,4 +1,4 @@
-# Python / virtualenvs / caches
+# Python / virtualenvs / caches / coverage / builds
 .venv/
 venv/
 __pycache__/
@@ -6,6 +6,13 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+dist/
+build/
 
 # Node / frontend build tools
 node_modules/
