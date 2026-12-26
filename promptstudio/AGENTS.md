@@ -23,8 +23,9 @@
 - Browser E2E test: `.venv\Scripts\pytest.exe tests/e2e/ -m e2e -v`
 
 ## Conventions
-- Bind server to `127.0.0.1:8110` by default; restrict CORS to explicit localhost origins (`http://127.0.0.1:8110`, `http://localhost:8110`).
-- Never send API keys to the browser or log them (`GEMINI_API_KEY` stays server-side in `.env`).
+- Bind server to `127.0.0.1:8110` in `APP_MODE=local` (`0.0.0.0:$PORT` in `APP_MODE=demo`); restrict CORS to configured origins.
+- Never send API keys to the browser or log them (`GEMINI_API_KEY` stays server-side in `.env`, stripped in `APP_MODE=demo`).
+- In `APP_MODE=demo`, enforce read-only strictly on the server (every write/model route returns `403`).
 - Never insert model outputs, prompt inputs, or dataset payloads via `innerHTML`; always use `textContent` and `document.createElement`.
 - Never use browser `alert()`, `confirm()`, or `prompt()`; use inline UI banners or accessible dialogs.
 - Single-pass `{{variable}}` substitution with case/whitespace-insensitive XML closing-tag escaping; never recursively expand variable values.

@@ -13,6 +13,10 @@ def get_provider(
     settings: Optional[Settings] = None,
 ) -> ModelProvider:
     cfg = settings or get_settings()
+    if cfg.is_demo:
+        raise ProviderConfigError(
+            "Model execution is disabled in public demo mode. Run locally to try this with your own key."
+        )
     chosen = (provider_name or "gemini").strip().lower()
 
     if chosen == "fake":

@@ -5,7 +5,13 @@
 
 import { checkStructure, listDatasets, requestRewrite, runAndCompare } from "./api.js?v=3";
 import { renderComparison } from "./compare.js?v=3";
-import { renderHighlightedDiff, renderSkeletonRows } from "./ui.js?v=3";
+import {
+  DEMO_DISABLED_MSG,
+  appendDemoNotice,
+  markDemoDisabled,
+  renderHighlightedDiff,
+  renderSkeletonRows,
+} from "./ui.js?v=3";
 
 export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayground }) {
   const txtSys = document.getElementById("asst-sys-prompt");
@@ -54,7 +60,7 @@ export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayg
     const draft = getDraftPrompt();
     txtSys.value = draft.system_prompt;
     txtUser.value = draft.user_prompt;
-    runChecks();
+    if (!health.is_demo) runChecks();
   }
 
   btnLoadDraft.addEventListener("click", syncFromPlayground);
@@ -235,6 +241,14 @@ export function initAssistant({ health, showBanner, getDraftPrompt, applyToPlayg
     } catch {
       // ignore
     }
+  }
+
+  if (health.is_demo) {
+    markDemoDisabled(btnRewrite);
+    markDemoDisabled(btnStructure);
+    markDemoDisabled(btnRunBoth);
+    structureNote.textContent = `Structure checks & rewrites disabled in public demo. ${DEMO_DISABLED_MSG}.`;
+    appendDemoNotice(btnRewrite.parentElement, DEMO_DISABLED_MSG);
   }
 
   return { refresh };

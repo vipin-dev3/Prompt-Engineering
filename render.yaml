@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: promptstudio-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_MODE
+        value: demo
+      - key: PROMPTSTUDIO_ENABLE_FAKE_PROVIDER
+        value: "false"
+      - key: PROMPTSTUDIO_HOST
+        value: 0.0.0.0
+      - key: PROMPTSTUDIO_DB_PATH
+        value: /app/data/promptstudio.db
+      - key: PROMPTSTUDIO_DEMO_DATA_DIR
+        value: /app/demo_data

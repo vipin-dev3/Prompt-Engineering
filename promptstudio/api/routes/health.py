@@ -4,11 +4,10 @@ from fastapi import APIRouter, Depends
 
 from promptstudio.core.config import Settings, get_settings, load_pricing
 
-router = APIRouter(prefix="/api", tags=["health"])
+router = APIRouter(tags=["health"])
 
 
-@router.get("/health")
-async def health(settings: Settings = Depends(get_settings)) -> dict:
+def _build_health_payload(settings: Settings) -> dict:
     pricing = load_pricing()
     pricing_summary = {
         model_id: {
@@ -22,11 +21,23 @@ async def health(settings: Settings = Depends(get_settings)) -> dict:
     }
     return {
         "status": "ok",
+        "app_mode": settings.app_mode,
+        "is_demo": settings.is_demo,
         "has_gemini_key": settings.has_gemini_key,
         "default_model": settings.default_model,
         "configured_models": settings.configured_models,
-        "fake_provider_enabled": settings.enable_fake_provider,
+        "fake_provider_enabled": False if settings.is_demo else settings.enable_fake_provider,
         "max_cost_usd": settings.max_cost_usd,
         "max_concurrency": settings.max_concurrency,
         "pricing": pricing_summary,
     }
+
+
+@router.get("/health")
+async def root_health(settings: Settings = Depends(get_settings)) -> dict:
+    return {"status": "ok", "app_mode": settings.app_mode, "is_demo": settings.is_demo}
+
+
+@router.get("/api/health")
+async def health(settings: Settings = Depends(get_settings)) -> dict:
+    return _build_health_payload(settings)

@@ -4,7 +4,13 @@
  */
 
 import { compareExistingRuns, getPrompt, listDatasets, listEvalRuns, listPrompts, runAndCompare } from "./api.js?v=3";
-import { renderSkeletonRows } from "./ui.js?v=3";
+import {
+  DEMO_DISABLED_MSG,
+  appendDemoNotice,
+  createRecordedBadge,
+  markDemoDisabled,
+  renderSkeletonRows,
+} from "./ui.js?v=3";
 
 export function initCompare({ health, showBanner }) {
   const selDataset = document.getElementById("cmp-sel-dataset");
@@ -149,6 +155,9 @@ export function initCompare({ health, showBanner }) {
           selRunC.appendChild(o3);
         }
       });
+      if (health.is_demo && (runs || []).length >= 2) {
+        btnCompareSaved.click();
+      }
     } catch {
       // ignore
     }
@@ -241,6 +250,11 @@ export function initCompare({ health, showBanner }) {
     }
   });
 
+  if (health.is_demo) {
+    markDemoDisabled(btnRunCompare);
+    appendDemoNotice(btnRunCompare.parentElement, `Live compare disabled · ${DEMO_DISABLED_MSG}`);
+  }
+
   return { refresh };
 }
 
@@ -282,6 +296,12 @@ export function renderComparison(container, cmp) {
     name.className = "font-semibold truncate";
     name.textContent = `${idx === 0 ? "Baseline" : `Target ${idx}`}: ${t.label}`;
     card.appendChild(name);
+
+    if (t.created_at || t.model_id) {
+      const badgeWrap = document.createElement("div");
+      badgeWrap.appendChild(createRecordedBadge(t.created_at, t.model_id));
+      card.appendChild(badgeWrap);
+    }
 
     const pr = s.overall_pass_rate != null ? `${(s.overall_pass_rate * 100).toFixed(1)}%` : "unknown";
     const cost = s.total_cost_usd != null ? `$${Number(s.total_cost_usd).toFixed(6)}` : "unknown";

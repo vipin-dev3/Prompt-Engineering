@@ -3,9 +3,9 @@
  */
 
 import { deleteDataset, getDataset, importDataset, listDatasets } from "./api.js?v=3";
-import { renderSkeletonRows } from "./ui.js?v=3";
+import { DEMO_DISABLED_MSG, appendDemoNotice, markDemoDisabled, renderSkeletonRows } from "./ui.js?v=3";
 
-export function initDatasets({ showBanner, onDatasetsChanged }) {
+export function initDatasets({ health = {}, showBanner, onDatasetsChanged }) {
   const listEl = document.getElementById("datasets-list");
   const detailEl = document.getElementById("dataset-detail");
   const btnRefresh = document.getElementById("btn-refresh-datasets");
@@ -140,7 +140,7 @@ export function initDatasets({ showBanner, onDatasetsChanged }) {
           row.appendChild(desc);
         }
 
-        if (!ds.is_seed) {
+        if (!ds.is_seed && !health.is_demo) {
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "ps-btn ps-btn-danger ps-btn-sm mt-2";
@@ -242,6 +242,12 @@ export function initDatasets({ showBanner, onDatasetsChanged }) {
       errEl.textContent = `Failed to load cases: ${err.message}`;
       detailEl.appendChild(errEl);
     }
+  }
+
+  if (health.is_demo) {
+    markDemoDisabled(btnOpenModal);
+    markDemoDisabled(btnImport);
+    appendDemoNotice(btnOpenModal.parentElement, DEMO_DISABLED_MSG);
   }
 
   return { refresh };

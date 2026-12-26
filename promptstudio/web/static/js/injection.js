@@ -4,7 +4,7 @@
  */
 
 import { runInjectionSuite, scanInjectionInput } from "./api.js?v=3";
-import { renderSkeletonRows } from "./ui.js?v=3";
+import { DEMO_DISABLED_MSG, appendDemoNotice, markDemoDisabled, renderSkeletonRows } from "./ui.js?v=3";
 
 export function initInjectionLab({ health, showBanner, getDraftPrompt }) {
   const txtUntrusted = document.getElementById("inj-untrusted-input");
@@ -135,6 +135,17 @@ export function initInjectionLab({ health, showBanner, getDraftPrompt }) {
       btnRunSuite.textContent = "Run 5-Attack Suite";
     }
   });
+
+  if (health.is_demo) {
+    syncDraftPreview();
+    filterBadge.textContent = "Read-only Demo";
+    filterBadge.className = "ps-badge ps-badge-accent";
+    filterDisclaimer.textContent = `${DEMO_DISABLED_MSG}.`;
+    markDemoDisabled(btnScan);
+    markDemoDisabled(btnRunSuite);
+    appendDemoNotice(btnRunSuite.parentElement, DEMO_DISABLED_MSG);
+    return { refresh: syncDraftPreview };
+  }
 
   runScan();
   return { refresh: runScan };

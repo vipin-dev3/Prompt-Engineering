@@ -1,7 +1,63 @@
 /**
- * Shared pure-DOM UI helpers (diff highlighting, skeleton loaders, toasts).
+ * Shared pure-DOM UI helpers (diff highlighting, skeleton loaders, toasts, demo-mode helpers).
  * Security invariant: uses textContent & createElement only (never innerHTML).
  */
+
+export const DEMO_DISABLED_MSG = "Run locally to try this with your own key";
+
+export function formatIsoDate(iso) {
+  if (!iso) return "unknown date";
+  const str = String(iso);
+  return str.length >= 10 ? str.slice(0, 10) : str;
+}
+
+export function createRecordedBadge(createdAt, modelId) {
+  const badge = document.createElement("span");
+  badge.className = "ps-badge ps-badge-accent";
+  const datePart = formatIsoDate(createdAt);
+  const modelPart = modelId || "unknown model";
+  badge.textContent = `Recorded run · ${datePart} · ${modelPart}`;
+  return badge;
+}
+
+export function markDemoDisabled(el) {
+  if (!el) return;
+  el.disabled = true;
+  el.title = DEMO_DISABLED_MSG;
+  el.setAttribute("aria-description", DEMO_DISABLED_MSG);
+}
+
+export function appendDemoNotice(container, text = DEMO_DISABLED_MSG) {
+  if (!container) return;
+  if (container.querySelector(".ps-demo-hint")) return;
+  const note = document.createElement("span");
+  note.className = "ps-demo-hint text-[12px] ps-mono text-[var(--ps-warning)]";
+  note.textContent = text;
+  container.appendChild(note);
+}
+
+export function renderPreviewSinglePassClient(template, variables = {}, escapeDelimiters = true) {
+  const raw = template || "";
+  const varRe = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
+  const detected = [];
+  const seen = new Set();
+  for (const match of raw.matchAll(varRe)) {
+    const name = match[1];
+    if (!seen.has(name)) {
+      seen.add(name);
+      detected.push(name);
+    }
+  }
+  const rendered = raw.replace(varRe, (full, name) => {
+    if (!(name in variables)) return full;
+    let val = String(variables[name] ?? "");
+    if (escapeDelimiters) {
+      val = val.replace(/<\/\s*([a-zA-Z0-9_-]+)\s*>/gi, "&lt;/$1&gt;");
+    }
+    return val;
+  });
+  return { detected_variables: detected, rendered_user_prompt: rendered };
+}
 
 export function renderHighlightedDiff(container, diffText) {
   if (!container) return;

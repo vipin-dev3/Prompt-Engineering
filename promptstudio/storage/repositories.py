@@ -662,3 +662,19 @@ class OptimizerRepository:
             item["verification_passed"] = bool(item["verification_passed"])
             out.append(item)
         return out
+
+    def get_run(self, run_id: str) -> Optional[Dict[str, Any]]:
+        with get_connection(self._db_path) as conn:
+            row = conn.execute(
+                "SELECT * FROM optimizer_runs WHERE id = ?",
+                (run_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        item = dict(row)
+        item["unchanged"] = bool(item["unchanged"])
+        item["verification_passed"] = bool(item["verification_passed"])
+        item["result"] = json.loads(item.pop("result_json", "{}") or "{}")
+        raw_prove = item.pop("prove_it_json", None)
+        item["prove_it"] = json.loads(raw_prove) if raw_prove else None
+        return item

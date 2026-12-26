@@ -186,6 +186,7 @@ def compare_eval_runs(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
             "label": f"{r['prompt_name']} ({r['model_id']})",
             "provider": r["provider"],
             "model_id": r["model_id"],
+            "created_at": r.get("created_at"),
             "repeats": r["repeats"],
             "summary": r.get("summary", {}),
         }

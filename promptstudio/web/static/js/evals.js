@@ -4,7 +4,13 @@
  */
 
 import { getEvalRun, getPrompt, listDatasets, listEvalRuns, listPrompts, runEvaluation } from "./api.js?v=3";
-import { renderSkeletonRows } from "./ui.js?v=3";
+import {
+  DEMO_DISABLED_MSG,
+  appendDemoNotice,
+  createRecordedBadge,
+  markDemoDisabled,
+  renderSkeletonRows,
+} from "./ui.js?v=3";
 
 function formatDatasetLabel(run) {
   return run.dataset_name || "Deleted custom dataset";
@@ -164,14 +170,16 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
       if (runs.length === 0) {
         const empty = document.createElement("p");
         empty.className = "text-[13px] text-[var(--ps-text-muted)] py-4 text-center";
-        empty.textContent = "No evaluation runs yet.";
+        empty.textContent = health.is_demo
+          ? "No recorded evaluation runs exported yet."
+          : "No evaluation runs yet.";
         runsListEl.appendChild(empty);
         return;
       }
-      runs.forEach((r) => {
+      runs.forEach((r, idx) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "w-full text-left rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] hover:border-[var(--ps-border-strong)] p-3 text-[13px] space-y-1 cursor-pointer transition";
+        btn.className = "w-full text-left rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] hover:border-[var(--ps-border-strong)] p-3 text-[13px] space-y-1.5 cursor-pointer transition";
         const s = r.summary || {};
         const passPct = s.overall_pass_rate != null ? `${(s.overall_pass_rate * 100).toFixed(1)}%` : "—";
         const fakeTag = s.is_fake ? " [FAKE]" : "";
@@ -187,9 +195,14 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
         top.append(titleSpan, pctSpan);
 
         const sub = document.createElement("div");
-        sub.className = "ps-mono text-[12px] text-[var(--ps-text-muted)]";
+        sub.className = "ps-mono text-[12px] text-[var(--ps-text-muted)] flex flex-wrap items-center gap-2";
         const cost = s.total_cost_usd != null ? `$${Number(s.total_cost_usd).toFixed(5)}` : "unknown";
-        sub.textContent = `${r.model_id} · ${r.repeats}x · ${cost}`;
+        if (health.is_demo) {
+          sub.appendChild(createRecordedBadge(r.created_at, r.model_id));
+        }
+        const metaTxt = document.createElement("span");
+        metaTxt.textContent = `${health.is_demo ? "" : `${r.model_id} · `}${r.repeats}x · ${cost}`;
+        sub.appendChild(metaTxt);
 
         btn.append(top, sub);
         btn.addEventListener("click", async () => {
@@ -202,6 +215,10 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
           }
         });
         runsListEl.appendChild(btn);
+
+        if (health.is_demo && idx === 0) {
+          getEvalRun(r.id).then((full) => full.run && renderRunDetail(full.run)).catch(() => {});
+        }
       });
     } catch (err) {
       runsListEl.textContent = err.message;
@@ -215,10 +232,16 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
     const header = document.createElement("div");
     header.className = "border-b border-[var(--ps-border)] pb-3 space-y-2";
 
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "flex flex-wrap items-center justify-between gap-2";
     const title = document.createElement("h3");
     title.className = "ps-panel-title";
     title.textContent = `${run.prompt_name} on ${formatDatasetLabel(run)} (${run.provider}/${run.model_id})${s.is_fake ? " — FAKE PROVIDER" : ""}`;
-    header.appendChild(title);
+    titleWrap.appendChild(title);
+    if (health.is_demo) {
+      titleWrap.appendChild(createRecordedBadge(run.created_at, run.model_id));
+    }
+    header.appendChild(titleWrap);
 
     const stats = document.createElement("div");
     stats.className = "flex flex-wrap gap-4 ps-mono text-[12px] text-[var(--ps-text-muted)]";
@@ -270,6 +293,11 @@ export function initEvals({ health, showBanner, getDraftPrompt }) {
 
   async function refresh() {
     await Promise.all([refreshSelectors(), refreshRuns()]);
+  }
+
+  if (health.is_demo) {
+    markDemoDisabled(btnRunEval);
+    appendDemoNotice(btnRunEval.parentElement, `Disabled in demo · ${DEMO_DISABLED_MSG}`);
   }
 
   return { refresh };

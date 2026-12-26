@@ -112,6 +112,7 @@ function initNavigation(hooks, { closeDrawer }) {
     injection: document.getElementById("view-injection"),
     templates: document.getElementById("view-templates"),
     history: document.getElementById("view-history"),
+    about: document.getElementById("view-about"),
   };
 
   function activateTab(target) {
@@ -130,14 +131,14 @@ function initNavigation(hooks, { closeDrawer }) {
     Object.entries(views).forEach(([key, section]) => {
       section.classList.toggle("hidden", key !== target);
     });
-    mainContent.classList.toggle("is-narrow", target === "optimizer" || target === "history");
+    mainContent.classList.toggle("is-narrow", target === "optimizer" || target === "history" || target === "about");
     closeDrawer();
 
     if (target === "optimizer") {
       hooks.ensure("optimizer").then((mod) => mod && mod.refreshHistory());
     } else if (target === "history") {
       hooks.loadHistory();
-    } else {
+    } else if (target !== "about") {
       hooks.ensure(target).then((mod) => mod && mod.refresh && mod.refresh());
     }
   }
@@ -187,6 +188,7 @@ function initCommandPalette({ activateTab, toggleSidebar, themeBtn }) {
     { id: "nav-labs", label: "Technique Labs — Few-Shot, CoT & Chains", group: "Experiment", action: () => activateTab("labs") },
     { id: "nav-injection", label: "Injection Lab — Adversarial Attack Suite", group: "Security", action: () => activateTab("injection") },
     { id: "nav-history", label: "Run History — Past Playground Runs", group: "Measure", action: () => activateTab("history") },
+    { id: "nav-about", label: "About — Architecture & Portfolio Notes", group: "Project", action: () => activateTab("about") },
     { id: "act-theme", label: "Toggle Light / Dark Theme", group: "Preferences", action: () => toggleTheme(themeBtn) },
     { id: "act-sidebar", label: "Toggle Collapsible Sidebar", group: "Preferences", action: () => toggleSidebar() },
   ];
@@ -301,7 +303,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const health = await fetchHealth();
     const providerBadge = document.getElementById("provider-mode-badge");
     if (providerBadge) {
-      if (health.fake_provider_enabled && !health.has_gemini_key) {
+      if (health.is_demo) {
+        providerBadge.textContent = "PUBLIC DEMO";
+        providerBadge.className = "ps-badge ps-badge-accent";
+      } else if (health.fake_provider_enabled && !health.has_gemini_key) {
         providerBadge.textContent = "FAKE PROVIDER";
         providerBadge.className = "ps-badge ps-badge-warn";
       } else if (!health.has_gemini_key) {
@@ -312,7 +317,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         providerBadge.className = "ps-badge ps-badge-success";
       }
     }
-    if (!health.has_gemini_key && !health.fake_provider_enabled) {
+    if (health.is_demo) {
+      showBanner(
+        "Public portfolio demo (read-only): browsing recorded runs from demo_data/. Run locally to try this with your own key.",
+        "warn"
+      );
+    } else if (!health.has_gemini_key && !health.fake_provider_enabled) {
       showBanner(
         "GEMINI_API_KEY is not configured in promptstudio/.env. Real Gemini runs will fail until a key is added.",
         "warn"
@@ -353,6 +363,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         datasets: async () => {
           const mod = await import("./datasets.js?v=3");
           instances.datasets = mod.initDatasets({
+            health,
             showBanner,
             onDatasetsChanged: () => instances.evals && instances.evals.refresh(),
           });
@@ -399,6 +410,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         templates: async () => {
           const mod = await import("./templates_view.js?v=3");
           instances.templates = mod.initTemplatesView({
+            health,
             showBanner,
             applyToPlayground,
             switchToPlayground: () => activateTab("playground"),
@@ -417,6 +429,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const pgMod = instances._playgroundMod;
       if (pgMod) {
         pgMod.loadRunHistory({
+          isDemo: Boolean(health.is_demo),
           openInPlayground: (systemPrompt, userPrompt) => {
             applyToPlayground({ system_prompt: systemPrompt, user_prompt: userPrompt });
             activateTab("playground");
@@ -431,7 +444,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       applyToPlayground,
       switchToPlayground: () => activateTab("playground"),
     });
-    activateTab("optimizer");
+    const initialTab = window.location.pathname === "/about" ? "about" : "optimizer";
+    activateTab(initialTab);
   } catch (err) {
     showBanner(`Failed to initialize PromptStudio: ${err.message}`, "error");
   }

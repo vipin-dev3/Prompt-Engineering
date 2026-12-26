@@ -5,11 +5,25 @@
 [![Version v0.1.0](https://img.shields.io/badge/version-v0.1.0-4F56E0)](https://github.com/vipin-dev3/Prompt-Engineering/releases/tag/v0.1.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**An evidence-based local prompt engineering workbench for rewriting, versioning, evaluating, comparing, and hardening LLM prompts.**
+**An evidence-based prompt engineering workbench for rewriting, versioning, evaluating, comparing, and hardening LLM prompts.**
 
-Prompts degrade quickly: polite filler inflates input tokens, instructions contradict each other across edits, and subjective eyeball checks hide regressions. **PromptStudio** replaces guesswork with a two-pass optimizing rewriter, immutable SQLite versioning, 7 deterministic and model-graded evaluation suites, exact McNemar statistical comparisons, and adversarial injection testing — all running locally on `127.0.0.1:8110` with real token counts and cost tracking (zero fabricated scores or mock metrics).
+Prompts degrade quickly: polite filler inflates input tokens, instructions contradict each other across edits, and subjective eyeball checks hide regressions. **PromptStudio** replaces guesswork with a two-pass optimizing rewriter, immutable SQLite versioning, 7 deterministic and model-graded evaluation suites, exact McNemar statistical comparisons, and adversarial injection testing — all with real measured token counts and cost tracking (zero fabricated scores or mock metrics).
+
+> **Public Portfolio Demo (Render):** **https://promptstudio-demo.onrender.com** *(deployed via [`render.yaml`](render.yaml))*
+>
+> - **Cold Start:** Render's free web service spins down when idle and takes **about 1 minute to wake** on the first request.
+> - **Read-Only Limitations (`APP_MODE=demo`):** No API keys are stored on the server and all model execution and database writes return `403 Forbidden`. You can browse pre-recorded real Gemini runs from `demo_data/`, compare saved evaluations, inspect unified diffs, explore seeded benchmarks, and view the [About & Architecture page](promptstudio/web/index.html) (`/about`). Run locally (`APP_MODE=local`) with your own `GEMINI_API_KEY` to optimize and evaluate new prompts.
 
 ![PromptStudio Prompt Optimizer in Dark Mode](docs/assets/optimizer-dark.png)
+
+---
+
+## Two Ways of Running
+
+| Mode | Binding & Port | Data & API Key | Purpose |
+| :--- | :--- | :--- | :--- |
+| **`APP_MODE=local`** *(default)* | `127.0.0.1:8110` | Uses your `GEMINI_API_KEY` from `.env`; full read/write SQLite storage | Daily local prompt authoring, model runs, evaluations, and comparisons |
+| **`APP_MODE=demo`** *(portfolio)* | `0.0.0.0:$PORT` | Zero API keys on server; loads verbatim runs from `demo_data/`; every write & model route returns `403` | Safe public portfolio hosting on Render (`render.yaml` + `Dockerfile`) |
 
 ---
 
@@ -21,7 +35,7 @@ Prompts degrade quickly: polite filler inflates input tokens, instructions contr
 - **Statistical Compare:** Multi-target version/model matrix with wins, regressions, ties, and exact McNemar *p*-values plus small-sample caveats.
 - **Technique Labs & Assistant:** Empirical zero/one/few-shot ordering tests, Chain-of-Thought comparisons, N-sample self-consistency majority voting, multi-step prompt chains, and deterministic structure checks reusing the Optimizer.
 - **Adversarial Injection Lab & Templates:** Heuristic injection scanner plus attack test suites (canary leak / system prompt hijack grading) and reusable YAML blueprints.
-- **Accessible Responsive UI:** Self-hosted `Inter` and `JetBrains Mono` typography, dark/light themes, keyboard arrow navigation, `Ctrl/Cmd+K` command palette, and collapsible desktop sidebar / `<768px` mobile drawer.
+- **Accessible Responsive UI & About Page:** Self-hosted `Inter` and `JetBrains Mono` typography, dark/light themes, keyboard arrow navigation, `Ctrl/Cmd+K` command palette, mobile bottom tab bar (`<768px`), and an `/about` portfolio architecture page.
 
 ---
 
@@ -81,6 +95,19 @@ Open **http://127.0.0.1:8110** in your browser.
 > npm install
 > npm run build:css
 > ```
+
+---
+
+## Deploying to Render & Exporting Demo Runs
+
+1. Select recorded local runs cleanly without inventing or editing results:
+   ```powershell
+   cd promptstudio
+   .venv\Scripts\python.exe scripts/export_demo_data.py --list
+   .venv\Scripts\python.exe scripts/export_demo_data.py --optimizer-id <id> --prompt-name <name> --eval-id <id>
+   ```
+2. Commit the updated `demo_data/` JSON files and deploy [`render.yaml`](render.yaml) on Render (**New -> Blueprint**).
+   - Render builds the non-root `python:3.12-slim` image via [`Dockerfile`](Dockerfile), excludes `.env` and `*.db` via [`.dockerignore`](.dockerignore), verifies [`GET /health`](promptstudio/api/routes/health.py), and serves read-only `APP_MODE=demo` on `0.0.0.0:$PORT`.
 
 ---
 
@@ -168,13 +195,13 @@ curl -s http://127.0.0.1:8110/api/health
 
 | Group | Prefix | Endpoints | Purpose |
 | :--- | :--- | :--- | :--- |
-| Health | `/api` | `GET /health` | Provider status (never exposes `GEMINI_API_KEY`), pricing map, limits |
+| Health | `/health`, `/api` | `GET /health`, `GET /api/health` | Render health probe + provider status (never exposes `GEMINI_API_KEY`), `app_mode`, pricing |
 | Optimizer | `/api/optimizer` | `GET /samples`, `POST /optimize`, `POST /run-both`, `GET /history` | Curated 20 samples, rewrite + verify pass, A/B run, past runs |
 | Playground | `/api/playground` | `POST /render`, `POST /count-tokens`, `POST /run`, `POST /stream`, `GET /history` | Template preview, token pre-flight, non-streaming/SSE completions |
 | Prompts | `/api/prompts` | `GET ""`, `POST /versions`, `GET /diff`, `GET /{id}`, `GET /versions/{vid}` | Immutable prompt versioning and unified line diffs |
 | Datasets | `/api/datasets` | `GET ""`, `POST /seed`, `POST ""`, `POST /import`, `GET /{id}`, `DELETE /{id}` | Benchmark seeding, CSV/JSONL import, case inspection |
 | Evaluations | `/api/evals` | `GET ""`, `GET /{run_id}`, `POST /estimate`, `POST /run` | Cost pre-estimation and batch dataset grading |
-| Compare | `/api/compare` | `POST /runs`, `POST /execute` | Compare saved runs or run targets side-by-side with McNemar test |
+| Compare | `/api/compare` | `GET /runs`, `POST /runs`, `POST /execute` | Compare saved runs (`GET` works in demo) or execute targets with McNemar test |
 | Labs | `/api/labs` | `GET /defaults`, `POST /few-shot`, `POST /cot`, `POST /self-consistency`, `POST /chain` | Few-shot, CoT, self-consistency voting, and chain labs |
 | Assistant | `/api/assistant` | `POST /structure-check`, `POST /rewrite` | Static structural rules and Optimizer-backed rewrites |
 | Injection | `/api/injection` | `GET /attacks`, `POST /scan`, `POST /run-suite` | Heuristic payload scan and adversarial attack grading |
@@ -184,16 +211,17 @@ curl -s http://127.0.0.1:8110/api/health
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `GEMINI_API_KEY` | *(unset)* | Gemini API key kept strictly server-side; required for `gemini` provider |
+| `APP_MODE` | `local` | `local` (full read/write on `127.0.0.1`) or `demo` (read-only `403` guard on `0.0.0.0:$PORT`) |
+| `GEMINI_API_KEY` | *(unset)* | Gemini API key kept strictly server-side; stripped and ignored when `APP_MODE=demo` |
 | `PROMPTSTUDIO_DEFAULT_MODEL` | `gemini-3.8-flash` | Default model ID selected in UI and CLI |
 | `PROMPTSTUDIO_MODELS` | `gemini-3.8-flash,...` | Comma-separated model IDs exposed in selectors |
-| `PROMPTSTUDIO_HOST` | `127.0.0.1` | Bind host for Uvicorn (localhost by default) |
-| `PROMPTSTUDIO_PORT` | `8110` | Bind port for Uvicorn and CORS allowlist |
+| `PROMPTSTUDIO_HOST` | `127.0.0.1` | Bind host (`0.0.0.0` automatically in `APP_MODE=demo`) |
+| `PROMPTSTUDIO_PORT` | `8110` | Bind port (reads Render's `$PORT` automatically in `APP_MODE=demo`) |
 | `PROMPTSTUDIO_MAX_CONCURRENCY` | `4` | Async semaphore limit for parallel batch evaluations |
 | `PROMPTSTUDIO_MAX_COST_USD` | `0.50` | Cost ceiling requiring confirmation before large eval/compare runs |
 | `PROMPTSTUDIO_REQUEST_TIMEOUT_S` | `60` | Per-request Gemini timeout in seconds |
 | `PROMPTSTUDIO_DB_PATH` | `data/promptstudio.db` | SQLite database path (relative paths resolve from `promptstudio/`) |
-| `PROMPTSTUDIO_ENABLE_FAKE_PROVIDER` | `false` | Enables offline `FakeProvider` test fixture (labeled in UI/API) |
+| `PROMPTSTUDIO_ENABLE_FAKE_PROVIDER` | `false` | Enables offline `FakeProvider` test fixture (disabled in `APP_MODE=demo`) |
 
 ---
 
@@ -202,6 +230,10 @@ curl -s http://127.0.0.1:8110/api/health
 ```text
 Prompt-Engineering/
 ├── .github/workflows/          # CI (tests, ruff, mypy, pip-audit) & tag-triggered release
+├── demo_data/                  # Verbatim recorded runs exported for read-only APP_MODE=demo
+├── Dockerfile                  # Non-root python:3.12-slim demo runtime image
+├── .dockerignore               # Excludes .env, SQLite DBs, venvs, tests, caches
+├── render.yaml                 # Render free web service Blueprint (healthCheckPath: /health)
 ├── docs/
 │   ├── assets/                 # Checked-in UI screenshots regenerated via script
 │   ├── scripts/                # capture_demo_assets.py (Playwright + ephemeral server)
@@ -214,8 +246,9 @@ Prompt-Engineering/
 │   ├── data/                   # 20 optimizer test samples, YAML blueprints, seed dataset builders
 │   ├── docs/                   # Design specification (`SPEC.md`) and ADRs (`DECISIONS.md`)
 │   ├── providers/              # `ModelProvider` abstraction, `GeminiProvider`, `FakeProvider`
+│   ├── scripts/                # `export_demo_data.py` CLI to export selected SQLite runs
 │   ├── storage/                # SQLite schema (`db.py`) and repositories (`repositories.py`)
-│   ├── tests/                  # Unit, API, and Playwright E2E test suites
+│   ├── tests/                  # Unit, API, demo-mode 403, and Playwright E2E test suites
 │   └── web/                    # Single-page frontend (`index.html`, ES modules, Tailwind v4, WOFF2 fonts)
 ├── CONTRIBUTING.md
 ├── CHANGELOG.md

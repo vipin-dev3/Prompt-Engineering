@@ -5,12 +5,21 @@
 
 import {
   fetchOptimizerHistory,
+  fetchOptimizerRun,
   fetchOptimizerSamples,
   renderPreview,
   runOptimizer,
   runOptimizerBoth,
 } from "./api.js?v=3";
-import { renderHighlightedDiff } from "./ui.js?v=3";
+import {
+  DEMO_DISABLED_MSG,
+  appendDemoNotice,
+  createRecordedBadge,
+  formatIsoDate,
+  markDemoDisabled,
+  renderHighlightedDiff,
+  renderPreviewSinglePassClient,
+} from "./ui.js?v=3";
 
 function formatCost(cost) {
   if (cost === null || cost === undefined) return "unknown";
@@ -137,11 +146,13 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
       if (runs.length === 0) {
         const row = document.createElement("div");
         row.className = "ps-list-row text-[13px] text-[var(--ps-text-muted)]";
-        row.textContent = "No optimizer runs recorded yet. Paste a draft above to run your first comparison.";
+        row.textContent = health.is_demo
+          ? "No recorded optimizer runs exported yet. Run locally to try this with your own key."
+          : "No optimizer runs recorded yet. Paste a draft above to run your first comparison.";
         historyList.appendChild(row);
         return;
       }
-      runs.forEach((r) => {
+      runs.forEach((r, idx) => {
         const row = document.createElement("button");
         row.type = "button";
         row.className = "ps-list-row w-full text-left cursor-pointer";
@@ -153,8 +164,13 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
         const meta = document.createElement("span");
         meta.className = "flex flex-wrap items-center gap-x-3 gap-y-1 ps-mono text-[12px] text-[var(--ps-text-muted)] max-w-full min-w-0 md:shrink-0";
 
-        const modelSpan = document.createElement("span");
-        modelSpan.textContent = r.model_id;
+        if (health.is_demo) {
+          meta.appendChild(createRecordedBadge(r.created_at, r.model_id));
+        } else {
+          const modelSpan = document.createElement("span");
+          modelSpan.textContent = r.model_id;
+          meta.appendChild(modelSpan);
+        }
 
         const tokSpan = document.createElement("span");
         tokSpan.textContent = `${formatNum(r.original_input_tokens)} → ${formatNum(r.rewritten_input_tokens)} tok`;
@@ -172,15 +188,38 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
         verSpan.textContent = r.verification_passed ? "verified" : "failed";
         verSpan.style.color = r.verification_passed ? "var(--ps-success)" : "var(--ps-error)";
 
-        meta.append(modelSpan, tokSpan, pctSpan, verSpan);
+        meta.append(tokSpan, pctSpan, verSpan);
         row.append(snippet, meta);
 
-        row.addEventListener("click", () => {
+        row.addEventListener("click", async () => {
           txtPrompt.value = r.original_prompt || "";
-          txtPrompt.focus();
-          showBanner("Loaded past prompt draft into editor.", "info");
+          try {
+            const full = await fetchOptimizerRun(r.id);
+            if (full.run && full.run.result) {
+              renderResult(full.run.result, { recordedRun: r, skipHistoryRefresh: true });
+            }
+          } catch {
+            txtPrompt.focus();
+          }
+          showBanner(
+            health.is_demo
+              ? `Viewing recorded run (${formatIsoDate(r.created_at)} · ${r.model_id}).`
+              : "Loaded past prompt draft into editor.",
+            "info"
+          );
         });
         historyList.appendChild(row);
+
+        if (health.is_demo && idx === 0 && !lastResult) {
+          txtPrompt.value = r.original_prompt || "";
+          fetchOptimizerRun(r.id)
+            .then((full) => {
+              if (full.run && full.run.result) {
+                renderResult(full.run.result, { recordedRun: r, skipHistoryRefresh: true });
+              }
+            })
+            .catch(() => {});
+        }
       });
     } catch {
       // Ignore history load error
@@ -198,7 +237,9 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
   async function refreshProveVars() {
     try {
       const targetText = lastResult ? lastResult.rewritten_prompt : txtPrompt.value;
-      const preview = await renderPreview({ user_prompt: targetText, variables: proveVarValues, escape_delimiters: true });
+      const preview = health.is_demo
+        ? renderPreviewSinglePassClient(targetText, proveVarValues, true)
+        : await renderPreview({ user_prompt: targetText, variables: proveVarValues, escape_delimiters: true });
       const vars = preview.detected_variables || [];
       proveVarsBox.replaceChildren();
       if (vars.length === 0) return;
@@ -247,7 +288,8 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
     });
   }
 
-  function renderResult(res) {
+  function renderResult(res, opts = {}) {
+    const { recordedRun = null, skipHistoryRefresh = false } = opts;
     lastResult = res;
     emptyState.classList.add("hidden");
     skeletonBox.classList.add("hidden");
@@ -283,7 +325,11 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
       verifyBadge.textContent = `VERIFICATION FAILED (${v.attempts || 1} ATTEMPTS)`;
       verifyBadge.className = "ps-badge ps-badge-error";
     }
-    verifySummary.textContent = mv.verdict_summary || "";
+    if (recordedRun && health.is_demo) {
+      verifySummary.textContent = `Recorded run (${formatIsoDate(recordedRun.created_at)} · ${recordedRun.model_id})`;
+    } else {
+      verifySummary.textContent = mv.verdict_summary || "";
+    }
     const missingItems = [
       ...(det.missing_variables || []).map((x) => `var:{{${x}}}`),
       ...(det.missing_urls || []).map((x) => `url:${x}`),
@@ -344,7 +390,7 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
     ]);
 
     refreshProveVars();
-    refreshHistory();
+    if (!skipHistoryRefresh) refreshHistory();
   }
 
   async function executeOptimize(conflictAnswer = "") {
@@ -457,6 +503,14 @@ export function initOptimizer({ health, showBanner, applyToPlayground, switchToP
       btnRunBoth.disabled = false;
     }
   });
+
+  if (health.is_demo) {
+    markDemoDisabled(btnOptimize);
+    markDemoDisabled(btnReoptimizeAnswer);
+    markDemoDisabled(btnRunBoth);
+    lblStatus.textContent = DEMO_DISABLED_MSG;
+    appendDemoNotice(btnRunBoth.parentElement);
+  }
 
   loadSamples();
   refreshHistory();

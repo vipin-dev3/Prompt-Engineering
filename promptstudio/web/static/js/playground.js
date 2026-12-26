@@ -4,7 +4,15 @@
  */
 
 import { countTokens, diffPromptVersions, fetchHistory, getPrompt, listPrompts, renderPreview, savePromptVersion, streamPlaygroundRun } from "./api.js?v=3";
-import { renderHighlightedDiff, renderSkeletonRows } from "./ui.js?v=3";
+import {
+  DEMO_DISABLED_MSG,
+  appendDemoNotice,
+  createRecordedBadge,
+  markDemoDisabled,
+  renderHighlightedDiff,
+  renderPreviewSinglePassClient,
+  renderSkeletonRows,
+} from "./ui.js?v=3";
 
 export function initPlayground({ health, showBanner }) {
   const txtSystem = document.getElementById("txt-system-prompt");
@@ -68,6 +76,11 @@ export function initPlayground({ health, showBanner }) {
   });
 
   function updateProviderBadge() {
+    if (health.is_demo) {
+      providerBadge.textContent = "PUBLIC DEMO";
+      providerBadge.className = "ps-badge ps-badge-accent";
+      return;
+    }
     if (selProvider.value === "fake") {
       providerBadge.textContent = "FAKE PROVIDER";
       providerBadge.className = "ps-badge ps-badge-warn";
@@ -84,11 +97,13 @@ export function initPlayground({ health, showBanner }) {
 
   async function refreshPreview() {
     try {
-      const data = await renderPreview({
-        user_prompt: txtUser.value,
-        variables: variableValues,
-        escape_delimiters: chkEscape.checked,
-      });
+      const data = health.is_demo
+        ? renderPreviewSinglePassClient(txtUser.value, variableValues, chkEscape.checked)
+        : await renderPreview({
+            user_prompt: txtUser.value,
+            variables: variableValues,
+            escape_delimiters: chkEscape.checked,
+          });
       syncVariableInputs(data.detected_variables);
       preRendered.textContent = data.rendered_user_prompt;
     } catch (err) {
@@ -355,7 +370,11 @@ export function initPlayground({ health, showBanner }) {
         selSavedPrompt.appendChild(opt);
       });
 
-      if (selectName) await loadPromptVersions(selectName);
+      const toLoad = selectName || (health.is_demo && prompts.length > 0 && !selSavedPrompt.value ? prompts[0].name : null);
+      if (toLoad) {
+        selSavedPrompt.value = toLoad;
+        await loadPromptVersions(toLoad);
+      }
     } catch {
       // Non-fatal
     }
@@ -374,9 +393,15 @@ export function initPlayground({ health, showBanner }) {
         const row = document.createElement("div");
         row.className = "flex items-center justify-between gap-2 rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] px-3 py-2 text-[13px]";
 
+        const labelWrap = document.createElement("div");
+        labelWrap.className = "flex flex-wrap items-center gap-2 min-w-0";
         const label = document.createElement("span");
         label.className = "ps-mono truncate";
         label.textContent = `v${v.version_number} · ${v.model_id}${v.notes ? " — " + v.notes : ""}`;
+        labelWrap.appendChild(label);
+        if (health.is_demo) {
+          labelWrap.appendChild(createRecordedBadge(v.created_at, v.model_id));
+        }
 
         const loadBtn = document.createElement("button");
         loadBtn.type = "button";
@@ -391,7 +416,7 @@ export function initPlayground({ health, showBanner }) {
           showBanner(`Loaded ${prompt.name} v${v.version_number} (immutable).`, "info");
         });
 
-        row.append(label, loadBtn);
+        row.append(labelWrap, loadBtn);
         versionsListEl.appendChild(row);
 
         const optA = document.createElement("option");
@@ -472,6 +497,14 @@ export function initPlayground({ health, showBanner }) {
     }
   });
 
+  if (health.is_demo) {
+    markDemoDisabled(btnRun);
+    markDemoDisabled(btnCount);
+    markDemoDisabled(btnSaveVersion);
+    appendDemoNotice(btnRun.parentElement);
+    appendDemoNotice(btnSaveVersion.parentElement);
+  }
+
   refreshPromptsList();
 
   return {
@@ -499,7 +532,9 @@ export async function loadRunHistory(actions = null) {
     if (runs.length === 0) {
       const empty = document.createElement("div");
       empty.className = "p-6 text-center text-[13px] text-[var(--ps-text-muted)]";
-      empty.textContent = "No playground runs recorded yet.";
+      empty.textContent = actions && actions.isDemo
+        ? "No recorded Playground runs exported in this demo snapshot. Run locally to try this with your own key."
+        : "No playground runs recorded yet.";
       container.appendChild(empty);
       return;
     }
@@ -511,9 +546,15 @@ export async function loadRunHistory(actions = null) {
       const header = document.createElement("div");
       header.className = "flex flex-wrap items-center justify-between gap-2 ps-mono text-[12px]";
 
+      const leftWrap = document.createElement("div");
+      leftWrap.className = "flex flex-wrap items-center gap-2";
       const left = document.createElement("span");
       left.className = "font-semibold";
       left.textContent = `${run.model_id} (${run.provider}) · ${run.status.toUpperCase()}`;
+      leftWrap.appendChild(left);
+      if (actions && actions.isDemo) {
+        leftWrap.appendChild(createRecordedBadge(run.created_at, run.model_id));
+      }
 
       const rightWrap = document.createElement("div");
       rightWrap.className = "flex flex-wrap items-center gap-3 text-[var(--ps-text-muted)]";
@@ -536,7 +577,7 @@ export async function loadRunHistory(actions = null) {
         rightWrap.appendChild(reopen);
       }
 
-      header.append(left, rightWrap);
+      header.append(leftWrap, rightWrap);
 
       const promptPreview = document.createElement("p");
       promptPreview.className = "ps-mono text-[12px] text-[var(--ps-text-muted)] truncate";

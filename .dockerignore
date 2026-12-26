@@ -1,0 +1,30 @@
+.git/
+.github/
+**/.venv/
+**/venv/
+**/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/*.py[cod]
+**/dist/
+**/build/
+**/*.egg-info/
+
+# Never copy secrets or local SQLite databases into the Docker image
+**/.env
+**/.env.*
+!promptstudio/.env.example
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.sqlite
+**/*.sqlite3
+
+# Tests & screenshots are not required in the runtime image
+promptstudio/tests/
+docs/
+.coverage
+coverage.xml
+htmlcov/

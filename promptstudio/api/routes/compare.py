@@ -2,7 +2,7 @@
 
 from typing import List, Optional, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from promptstudio.core.compare import compare_eval_runs
@@ -33,6 +33,14 @@ class RunAndCompareRequest(BaseModel):
     targets: List[CompareTargetSpec] = Field(min_length=2)
     repeats: int = Field(default=1, ge=1, le=10)
     confirm_over_limit: bool = False
+
+
+@router.get("/runs")
+async def compare_existing_runs_get(
+    run_ids: List[str] = Query(..., min_length=2),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    return await compare_existing_runs(CompareRunsRequest(run_ids=run_ids), settings=settings)
 
 
 @router.post("/runs")

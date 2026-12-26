@@ -12,7 +12,7 @@ import {
   runSelfConsistencyLab,
 } from "./api.js?v=3";
 import { renderComparison } from "./compare.js?v=3";
-import { renderSkeletonRows } from "./ui.js?v=3";
+import { DEMO_DISABLED_MSG, appendDemoNotice, markDemoDisabled, renderSkeletonRows } from "./ui.js?v=3";
 
 export function initLabs({ health, showBanner }) {
   const selProvider = document.getElementById("labs-sel-provider");
@@ -234,6 +234,17 @@ export function initLabs({ health, showBanner }) {
         // ignore
       }
     }
+  }
+
+  if (health.is_demo) {
+    markDemoDisabled(btnRunFs);
+    markDemoDisabled(btnRunCot);
+    markDemoDisabled(btnRunSc);
+    markDemoDisabled(btnRunChain);
+    appendDemoNotice(btnRunFs.parentElement, DEMO_DISABLED_MSG);
+    appendDemoNotice(btnRunCot.parentElement, DEMO_DISABLED_MSG);
+    appendDemoNotice(btnRunSc.parentElement, DEMO_DISABLED_MSG);
+    appendDemoNotice(btnRunChain.parentElement, DEMO_DISABLED_MSG);
   }
 
   return { refresh };

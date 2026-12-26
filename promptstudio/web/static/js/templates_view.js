@@ -3,8 +3,9 @@
  */
 
 import { listTemplates, renderTemplate } from "./api.js?v=3";
+import { renderPreviewSinglePassClient } from "./ui.js?v=3";
 
-export function initTemplatesView({ showBanner, applyToPlayground, switchToPlayground }) {
+export function initTemplatesView({ health = {}, showBanner, applyToPlayground, switchToPlayground }) {
   const listEl = document.getElementById("tpl-catalog-list");
   const titleEl = document.getElementById("tpl-active-title");
   const varsBox = document.getElementById("tpl-vars-box");
@@ -95,6 +96,11 @@ export function initTemplatesView({ showBanner, applyToPlayground, switchToPlayg
   async function updateRender() {
     if (!activeTpl) return;
     try {
+      if (health.is_demo) {
+        preSys.textContent = renderPreviewSinglePassClient(activeTpl.system_prompt, varState, true).rendered_user_prompt;
+        preUser.textContent = renderPreviewSinglePassClient(activeTpl.user_prompt, varState, true).rendered_user_prompt;
+        return;
+      }
       const rendered = await renderTemplate({
         template_id: activeTpl.id,
         variables: varState,

@@ -100,6 +100,16 @@
             </button>
           </div>
         </div>
+
+        <div>
+          <div class="ps-nav-section-label ps-hide-collapsed">Project</div>
+          <div class="ps-nav-list">
+            <button type="button" role="tab" aria-selected="false" data-nav="about" class="nav-tab ps-nav-item" title="About">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+              <span class="ps-hide-collapsed">About</span>
+            </button>
+          </div>
+        </div>
       </nav>
 
       <div class="ps-sidebar-footer">
@@ -1094,6 +1104,100 @@
             <button type="button" id="btn-refresh-history" class="ps-btn ps-btn-ghost w-full sm:w-auto">Refresh</button>
           </div>
           <div id="history-list" class="ps-list-table"></div>
+        </section>
+
+        <!-- ================= VIEW 11: PORTFOLIO ABOUT ================= -->
+        <section id="view-about" aria-label="About PromptStudio" class="hidden space-y-6">
+          <div class="ps-page-head">
+            <div>
+              <span class="ps-eyebrow">Architecture &amp; Engineering Notes</span>
+              <h1 class="ps-title">About PromptStudio</h1>
+              <p class="ps-lead">Why this workbench exists, how verification and read-only demo hosting work, and what I would build next.</p>
+            </div>
+            <a
+              href="https://github.com/vipin-dev3/Prompt-Engineering"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ps-btn ps-btn-secondary w-full sm:w-auto"
+            >
+              View Source on GitHub
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <article class="ps-panel p-5 space-y-2.5">
+              <span class="ps-mono text-[12px] text-[var(--ps-accent)]">01 · THE PROBLEM</span>
+              <h2 class="ps-panel-title text-[16px]">Prompts rot when edits are unmeasured</h2>
+              <p class="text-[14px] text-[var(--ps-text-muted)] leading-relaxed">
+                Polite filler inflates input tokens, incremental edits introduce silent contradictions, and testing one cherry-picked example hides regressions across edge cases like sarcasm, nulls, or prompt injection. PromptStudio treats prompts like software artifacts: versioned immutably, diffed line by line, and verified statistically instead of by gut feel.
+              </p>
+            </article>
+
+            <article class="ps-panel p-5 space-y-2.5">
+              <span class="ps-mono text-[12px] text-[var(--ps-accent)]">02 · HOW IT WORKS</span>
+              <h2 class="ps-panel-title text-[16px]">Verified rewrites, sandboxed evals &amp; two-mode runtime</h2>
+              <p class="text-[14px] text-[var(--ps-text-muted)] leading-relaxed">
+                In <code class="ps-mono">APP_MODE=local</code>, the 7-step Optimizer extracts intent, removes filler, and verifies preserved variables, numbers, URLs, and code blocks in a separate verification pass, while Playground and Evals execute real completions against SQLite benchmarks with deterministic, JSON Schema, SQL sandbox, and McNemar graders. In public <code class="ps-mono">APP_MODE=demo</code>, every write and model endpoint enforces <code class="ps-mono">403</code> server-side and hydrates verbatim recorded runs from <code class="ps-mono">demo_data/</code>.
+              </p>
+            </article>
+          </div>
+
+          <div class="ps-panel">
+            <div class="ps-panel-head">
+              <h2 class="ps-panel-title">System Architecture</h2>
+              <span class="ps-badge">No Mock Metrics · Strict Server Guards</span>
+            </div>
+            <div class="ps-panel-body overflow-x-auto">
+              <svg viewBox="0 0 860 270" role="img" aria-label="PromptStudio system architecture diagram showing browser UI connecting to FastAPI, server-side mode guard, core engine, ModelProvider, and SQLite with demo_data snapshot" class="w-full min-w-[620px] h-auto">
+                <rect x="16" y="88" width="170" height="84" rx="10" fill="var(--ps-bg)" stroke="var(--ps-border-strong)" />
+                <text x="101" y="122" text-anchor="middle" fill="var(--ps-text)" font-family="Inter, sans-serif" font-size="13" font-weight="600">Browser SPA &amp; CLI</text>
+                <text x="101" y="144" text-anchor="middle" fill="var(--ps-text-muted)" font-family="JetBrains Mono, monospace" font-size="11">Vanilla ES · Tailwind</text>
+
+                <line x1="186" y1="130" x2="226" y2="130" stroke="var(--ps-accent)" stroke-width="2" />
+                <polygon points="226,125 236,130 226,135" fill="var(--ps-accent)" />
+
+                <rect x="236" y="74" width="190" height="112" rx="10" fill="var(--ps-bg)" stroke="var(--ps-accent)" />
+                <text x="331" y="106" text-anchor="middle" fill="var(--ps-text)" font-family="Inter, sans-serif" font-size="13" font-weight="600">FastAPI Router Layer</text>
+                <text x="331" y="128" text-anchor="middle" fill="var(--ps-text-muted)" font-family="JetBrains Mono, monospace" font-size="11">APP_MODE=local | demo</text>
+                <text x="331" y="150" text-anchor="middle" fill="var(--ps-warning)" font-family="JetBrains Mono, monospace" font-size="10">403 Guard on Writes in Demo</text>
+                <text x="331" y="168" text-anchor="middle" fill="var(--ps-text-faint)" font-family="JetBrains Mono, monospace" font-size="10">/health · /api/* · /static</text>
+
+                <line x1="426" y1="130" x2="466" y2="130" stroke="var(--ps-accent)" stroke-width="2" />
+                <polygon points="466,125 476,130 466,135" fill="var(--ps-accent)" />
+
+                <rect x="476" y="56" width="176" height="148" rx="10" fill="var(--ps-bg)" stroke="var(--ps-border-strong)" />
+                <text x="564" y="88" text-anchor="middle" fill="var(--ps-text)" font-family="Inter, sans-serif" font-size="13" font-weight="600">Core Engine</text>
+                <text x="564" y="112" text-anchor="middle" fill="var(--ps-text-muted)" font-family="JetBrains Mono, monospace" font-size="11">Optimizer &amp; Verify</text>
+                <text x="564" y="132" text-anchor="middle" fill="var(--ps-text-muted)" font-family="JetBrains Mono, monospace" font-size="11">7 Graders + SQL Sandbox</text>
+                <text x="564" y="152" text-anchor="middle" fill="var(--ps-text-muted)" font-family="JetBrains Mono, monospace" font-size="11">McNemar Compare</text>
+                <text x="564" y="172" text-anchor="middle" fill="var(--ps-text-muted)" font-family="JetBrains Mono, monospace" font-size="11">Labs &amp; Injection Suite</text>
+
+                <line x1="652" y1="92" x2="692" y2="62" stroke="var(--ps-border-strong)" stroke-width="1.75" />
+                <line x1="652" y1="168" x2="692" y2="196" stroke="var(--ps-border-strong)" stroke-width="1.75" />
+
+                <rect x="692" y="20" width="152" height="84" rx="10" fill="var(--ps-bg)" stroke="var(--ps-border-strong)" />
+                <text x="768" y="54" text-anchor="middle" fill="var(--ps-text)" font-family="Inter, sans-serif" font-size="12" font-weight="600">GeminiProvider</text>
+                <text x="768" y="74" text-anchor="middle" fill="var(--ps-text-muted)" font-family="JetBrains Mono, monospace" font-size="10">Local API key only</text>
+                <text x="768" y="90" text-anchor="middle" fill="var(--ps-success)" font-family="JetBrains Mono, monospace" font-size="10">count_tokens + retries</text>
+
+                <rect x="692" y="154" width="152" height="90" rx="10" fill="var(--ps-bg)" stroke="var(--ps-border-strong)" />
+                <text x="768" y="186" text-anchor="middle" fill="var(--ps-text)" font-family="Inter, sans-serif" font-size="12" font-weight="600">SQLite + demo_data/</text>
+                <text x="768" y="206" text-anchor="middle" fill="var(--ps-text-muted)" font-family="JetBrains Mono, monospace" font-size="10">Immutable versions</text>
+                <text x="768" y="224" text-anchor="middle" fill="var(--ps-text-muted)" font-family="JetBrains Mono, monospace" font-size="10">Verbatim JSON export</text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="ps-panel p-5 space-y-3">
+            <span class="ps-mono text-[12px] text-[var(--ps-accent)]">03 · WHAT I WOULD IMPROVE NEXT</span>
+            <h2 class="ps-panel-title text-[16px]">Engineering trade-offs &amp; next iterations</h2>
+            <ul class="list-disc list-inside text-[14px] text-[var(--ps-text-muted)] space-y-1.5">
+              <li><strong class="text-[var(--ps-text)]">Multi-provider adapters:</strong> Implement OpenAI and Anthropic adapters behind the existing <code class="ps-mono">ModelProvider</code> interface for cross-vendor comparisons.</li>
+              <li><strong class="text-[var(--ps-text)]">Background job queue for large sweeps:</strong> Offload multi-thousand-case benchmark sweeps from request handlers into durable resumable workers.</li>
+              <li><strong class="text-[var(--ps-text)]">Portable evaluation bundles:</strong> Export standalone signed JSON/HTML comparison reports directly from the Compare view.</li>
+              <li><strong class="text-[var(--ps-text)]">Per-user auth for team hosting:</strong> Add OAuth/session isolation before deploying write-enabled multi-tenant instances.</li>
+            </ul>
+          </div>
         </section>
       </main>
     </div>

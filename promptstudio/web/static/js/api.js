@@ -23,6 +23,10 @@ export async function fetchOptimizerHistory(limit = 20) {
   return requestJson(`/api/optimizer/history?limit=${encodeURIComponent(limit)}`);
 }
 
+export async function fetchOptimizerRun(runId) {
+  return requestJson(`/api/optimizer/history/${encodeURIComponent(runId)}`);
+}
+
 export async function renderPreview(payload) {
   return requestJson("/api/playground/render", { method: "POST", body: JSON.stringify(payload) });
 }
@@ -84,7 +88,8 @@ export async function runEvaluation(payload) {
 
 // Compare
 export async function compareExistingRuns(runIds) {
-  return requestJson("/api/compare/runs", { method: "POST", body: JSON.stringify({ run_ids: runIds }) });
+  const qs = runIds.map((id) => `run_ids=${encodeURIComponent(id)}`).join("&");
+  return requestJson(`/api/compare/runs?${qs}`);
 }
 
 export async function runAndCompare(payload) {

@@ -149,3 +149,14 @@ async def get_optimizer_history(
 ) -> dict:
     capped = max(1, min(limit, 100))
     return {"runs": repo.list_recent(limit=capped)}
+
+
+@router.get("/history/{run_id}")
+async def get_optimizer_run(
+    run_id: str,
+    repo: OptimizerRepository = Depends(_get_repo),
+) -> dict:
+    run = repo.get_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"Optimizer run '{run_id}' not found.")
+    return {"run": run}
